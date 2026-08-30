@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // User profile and saved analysis/watchlists
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      match /watchlists/{companyId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      match /analyses/{analysisId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      match /notes/{noteId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    // Public community insights / recent cache
+    match /public_searches/{searchId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+  }
+}

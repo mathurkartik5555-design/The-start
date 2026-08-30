@@ -1,0 +1,8 @@
+{
+  "firestore": {
+    "databaseId": "ai-studio-financialist-b7ff6293-3d16-4e41-9bc2-8505ec4fb180",
+    "rules": "firestore.rules",
+    "edition": "ENTERPRISE",
+    "dataAccessMode": "FIRESTORE_NATIVE"
+  }
+}
