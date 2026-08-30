@@ -1,0 +1,7 @@
+{
+  "name": "Financialist",
+  "description": "Institutional-grade fundamental equity analysis terminal for Indian listed companies on NSE & BSE.",
+  "version": "1.0.0",
+  "author": "Financialist AI",
+  "tags": ["finance", "equity-research", "nse", "bse", "indian-stock-market", "nextjs", "gemini-2.5", "tailwindcss"]
+}
