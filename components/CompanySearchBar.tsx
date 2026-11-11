@@ -1,20 +1,27 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Sparkles, Globe, ChevronRight, X } from 'lucide-react';
+import { Search, Sparkles, ChevronRight, X } from 'lucide-react';
 import { POPULAR_INDIAN_STOCKS } from '@/lib/stock-database';
 import { StockLookupItem } from '@/lib/types';
+import { GenerateButton } from "@/components/ui/generate-button";
 
 interface CompanySearchBarProps {
   onSearch: (companyQuery: string, deepSearch?: boolean) => void;
   isLoading: boolean;
   selectedTicker?: string;
+  showQuickLookups?: boolean;
 }
 
-export default function CompanySearchBar({ onSearch, isLoading, selectedTicker }: CompanySearchBarProps) {
+export default function CompanySearchBar({
+  onSearch,
+  isLoading,
+  selectedTicker,
+  showQuickLookups = false,
+}: CompanySearchBarProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
-  const [deepSearch, setDeepSearch] = useState(true);
+  const [deepSearch] = useState(true);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,18 +64,20 @@ export default function CompanySearchBar({ onSearch, isLoading, selectedTicker }
     { symbol: 'HDFCBANK', name: 'HDFC Bank' },
     { symbol: 'TATAMOTORS', name: 'Tata Motors' },
     { symbol: 'TRENT', name: 'Trent' },
-    { symbol: 'HINDUNILVR', name: 'HUL' },
-    { symbol: 'HAL', name: 'HAL' },
     { symbol: 'CDSL', name: 'CDSL' },
   ];
 
   return (
-    <div className="w-full max-w-3xl mx-auto space-y-3">
-      {/* Search Input Box */}
+    <div className="w-full max-w-2xl mx-auto space-y-4">
+      {/* Ultra-Clean Terminal Glass Search Capsule */}
       <div ref={wrapperRef} className="relative">
-        <form onSubmit={handleSubmit} className="relative flex items-center shadow-lg">
-          <div className="absolute left-4 pointer-events-none text-zinc-400 flex items-center">
-            <Search className="w-4 h-4 text-emerald-400" />
+        <form
+          onSubmit={handleSubmit}
+          className="relative flex items-center bg-zinc-950/70 backdrop-blur-2xl border border-white/10 hover:border-white/20 focus-within:border-cyan-500/40 rounded-full pl-4 pr-1.5 py-1.5 transition-all duration-300 shadow-[0_15px_40px_-10px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.12)] focus-within:ring-2 focus-within:ring-cyan-500/15"
+        >
+          {/* Search Icon with Specular Cyan Accent */}
+          <div className="text-zinc-400 flex items-center pointer-events-none pl-1 pr-2">
+            <Search className="w-4 h-4 text-cyan-400 drop-shadow-[0_0_8px_rgba(34,211,238,0.4)]" />
           </div>
 
           <input
@@ -82,86 +91,82 @@ export default function CompanySearchBar({ onSearch, isLoading, selectedTicker }
             onFocus={() => {
               if (query.trim()) setIsOpen(true);
             }}
-            placeholder="Search any NSE / BSE stock (e.g. ITC, Reliance, HUL, Tata Motors, Trent)..."
+            placeholder="Search any NSE / BSE equity (e.g. ITC, Reliance, Trent)..."
             disabled={isLoading}
-            className="w-full pl-11 pr-28 py-3 text-sm sm:text-base bg-[#121217] text-white placeholder-zinc-500 rounded-xl border border-zinc-800 focus:outline-none focus:ring-1 focus:ring-emerald-500/50 focus:border-emerald-500/80 transition-all font-sans"
+            className="w-full py-2.5 text-sm sm:text-base bg-transparent text-white placeholder-zinc-500 focus:outline-none font-sans selection:bg-cyan-500/20"
           />
 
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-24 p-1 text-zinc-400 hover:text-white rounded-md hover:bg-zinc-800"
+              className="p-1.5 text-zinc-400 hover:text-white rounded-md hover:bg-white/10 transition-colors mr-2 cursor-pointer"
+              title="Clear input"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
 
-          <button
-            id="company-search-submit-btn"
-            type="submit"
-            disabled={isLoading || !query.trim()}
-            className="absolute right-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            {isLoading ? (
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 border-2 border-zinc-950 border-t-transparent rounded-full animate-spin" />
-                Auditing...
-              </span>
-            ) : (
-              <span className="flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 fill-zinc-950" />
-                Analyze
-              </span>
-            )}
-          </button>
+          {/* Vengeance UI GenerateButton as Analyze Button */}
+          <div className="flex-shrink-0">
+            <GenerateButton
+              id="company-search-submit-btn"
+              type="submit"
+              hue={210}
+              label="Analyze"
+              generatingLabel="Auditing"
+              isGenerating={isLoading}
+              disabled={isLoading || !query.trim()}
+              className="scale-90 sm:scale-95 origin-right disabled:opacity-40 disabled:cursor-not-allowed"
+            />
+          </div>
         </form>
 
-        {/* Autocomplete Dropdown */}
+        {/* Glassmorphic Autocomplete Dropdown */}
         {isOpen && filteredStocks.length > 0 && (
-          <div className="absolute top-full left-0 right-0 mt-1.5 bg-[#121217]/98 backdrop-blur-xl border border-zinc-700/80 rounded-xl shadow-2xl overflow-hidden z-50 divide-y divide-zinc-800/80 max-h-80 overflow-y-auto">
-            <div className="px-3.5 py-2 bg-zinc-950/80 flex items-center justify-between text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+          <div className="absolute top-full left-0 right-0 mt-2 bg-zinc-950/85 backdrop-blur-3xl border border-white/15 rounded-2xl shadow-[0_30px_80px_rgba(0,0,0,0.95)] overflow-hidden z-50 divide-y divide-white/5 max-h-80 overflow-y-auto">
+            <div className="px-4 py-2.5 bg-white/[0.02] border-b border-white/5 flex items-center justify-between text-[10px] font-semibold text-zinc-400 uppercase tracking-wider font-mono">
               <span>NSE / BSE Listed Equities</span>
-              <span>Click to Analyze</span>
+              <span>Instant Dossier</span>
             </div>
             {filteredStocks.map((stock) => (
               <button
                 key={stock.symbol}
                 type="button"
                 onClick={() => handleSelectStock(stock)}
-                className="w-full px-3.5 py-2.5 text-left flex items-center justify-between hover:bg-zinc-800/80 transition-colors group cursor-pointer"
+                className="w-full px-4 py-3 text-left flex items-center justify-between hover:bg-white/[0.06] transition-colors group cursor-pointer"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center justify-center text-[10px] font-bold text-emerald-400 font-mono flex-shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-[10px] font-bold text-emerald-400 font-mono flex-shrink-0 shadow-sm">
                     {stock.symbol.slice(0, 3)}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-white group-hover:text-emerald-300 transition-colors truncate">
                         {stock.name}
                       </span>
-                      <span className="text-[10px] font-mono px-1 py-0.2 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/5 text-zinc-300 border border-white/10">
                         {stock.symbol}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                    <p className="text-[11px] text-zinc-400 truncate mt-0.5 font-sans">
                       {stock.sector} • {stock.industry}
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-emerald-400 transform group-hover:translate-x-0.5 transition-all flex-shrink-0 ml-2" />
+                <ChevronRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-emerald-400 transform group-hover:translate-x-1 transition-all flex-shrink-0 ml-2" />
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* Subtle Trending Tickers Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-        <span className="text-[10px] uppercase font-mono text-zinc-400 whitespace-nowrap">
-          Quick Lookups:
-        </span>
-        <div className="flex items-center gap-1.5">
+      {/* Optional Tickers Bar (Hidden by default for minimalist layout) */}
+      {showQuickLookups && (
+        <div className="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <span className="text-[10px] uppercase font-mono text-zinc-500 whitespace-nowrap mr-1">
+            Quick:
+          </span>
           {quickPillStocks.map((stock) => (
             <button
               key={stock.symbol}
@@ -171,17 +176,17 @@ export default function CompanySearchBar({ onSearch, isLoading, selectedTicker }
                 onSearch(`${stock.name} ${stock.symbol}`, deepSearch);
               }}
               disabled={isLoading}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-mono transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 border ${
                 selectedTicker === stock.symbol
-                  ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold'
-                  : 'bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 font-bold'
+                  : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 text-zinc-400 hover:text-zinc-200'
               }`}
             >
               {stock.symbol}
             </button>
           ))}
         </div>
-      </div>
+      )}
     </div>
   );
 }

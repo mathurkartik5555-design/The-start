@@ -13,6 +13,8 @@ import ComparisonModal from '@/components/ComparisonModal';
 import CommandPalette from '@/components/CommandPalette';
 import FloatingCopilotDrawer from '@/components/FloatingCopilotDrawer';
 import AnalysisSkeleton from '@/components/AnalysisSkeleton';
+import LiveMarketTicker from '@/components/LiveMarketTicker';
+import { LiquidMetalBackground } from '@/components/ui/liquid-metal';
 import { CompanyAnalysis, WatchlistItem } from '@/lib/types';
 import { auth, User, onAuthStateChanged, fetchWatchlist, saveToWatchlist } from '@/lib/firebase';
 import { exportAnalysisAsPdf, exportAnalysisAsMarkdown } from '@/lib/export-helpers';
@@ -191,7 +193,13 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100 flex flex-col antialiased selection:bg-emerald-500/20 selection:text-emerald-300 scroll-smooth">
+    <div className="relative min-h-screen bg-[#09090b] text-zinc-100 flex flex-col antialiased selection:bg-emerald-500/20 selection:text-emerald-300 scroll-smooth overflow-x-hidden">
+      {/* Ambient Fluid Liquid Metal Background */}
+      <LiquidMetalBackground opacity={0.25} />
+
+      {/* 0. Live Market Rolling Ticker (Nifty, Sensex, Bank Nifty, USD/INR, VIX) */}
+      <LiveMarketTicker />
+
       {/* 1. Institutional Top Bar */}
       <Navbar
         onOpenWatchlist={() => setIsWatchlistOpen(true)}
@@ -223,10 +231,10 @@ export default function HomePage() {
       )}
 
       {/* 3. Main Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* If stock is active, show quick switcher / back to landing button */}
         {analysis && !isLoading && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-zinc-800/40">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
             <button
               type="button"
               onClick={() => {
@@ -251,7 +259,7 @@ export default function HomePage() {
 
         {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs flex items-start gap-3 max-w-3xl mx-auto">
+          <div className="p-4 rounded-xl bg-rose-950/40 border border-rose-800/60 text-rose-300 text-xs flex items-start gap-3 max-w-3xl mx-auto backdrop-blur-xl">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <span className="font-bold">Lookup Error:</span>
@@ -284,19 +292,17 @@ export default function HomePage() {
         )}
       </main>
 
-      {/* 4. Footer */}
-      <footer className="border-t border-zinc-800/60 bg-[#09090b] py-6 text-xs text-zinc-500">
+      {/* 4. Minimal Glassmorphic Footer */}
+      <footer className="relative z-10 border-t border-white/5 bg-zinc-950/30 backdrop-blur-2xl py-6 text-xs text-zinc-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 font-mono text-[11px]">
             <span className="font-bold text-zinc-300">Financialist</span>
             <span className="text-zinc-700">•</span>
-            <span>Institutional Equity Terminal (NSE / BSE)</span>
+            <span>Institutional Fundamental Terminal for Indian Equities (NSE / BSE)</span>
           </div>
 
-          <div className="flex items-center gap-3 text-zinc-400 text-[11px] font-mono">
-            <span>5-Dimension Research Flow</span>
-            <span className="text-zinc-700">•</span>
-            <span>FCFF / FCFE Statement Engine</span>
+          <div className="flex items-center gap-3 text-zinc-500 text-[11px] font-mono">
+            <span>Glassmorphic Liquid Engine</span>
           </div>
         </div>
       </footer>
