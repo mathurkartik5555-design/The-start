@@ -7,6 +7,7 @@ import FinancialsTab from '@/components/tabs/FinancialsTab';
 import BusinessTab from '@/components/tabs/BusinessTab';
 import GovernanceTab from '@/components/tabs/GovernanceTab';
 import ResearchTab from '@/components/tabs/ResearchTab';
+import SentimentTab from '@/components/tabs/SentimentTab';
 import {
   LayoutDashboard,
   BarChart3,
@@ -14,9 +15,10 @@ import {
   Briefcase,
   Bot,
   Layers,
+  Activity,
 } from 'lucide-react';
 
-export type WorkspaceTab = 'snapshot' | 'financials' | 'business' | 'governance' | 'research';
+export type WorkspaceTab = 'snapshot' | 'financials' | 'business' | 'governance' | 'research' | 'sentiment';
 
 export interface SegmentedWorkspaceProps {
   analysis: CompanyAnalysis;
@@ -60,6 +62,13 @@ const TABS: { id: WorkspaceTab; sectionId: string; label: string; shortLabel: st
     label: '5. AI Research Terminal',
     shortLabel: '5. AI Copilot',
     icon: <Bot className="w-3.5 h-3.5" />,
+  },
+  {
+    id: 'sentiment',
+    sectionId: 'section-sentiment',
+    label: '6. Sentiment Analysis',
+    shortLabel: '6. Sentiment',
+    icon: <Activity className="w-3.5 h-3.5" />,
   },
 ];
 
@@ -217,6 +226,22 @@ export default function SegmentedWorkspace({
             <span className="text-[11px] font-mono text-zinc-400">Filing Copilot</span>
           </div>
           <ResearchTab analysis={analysis} />
+        </section>
+
+        {/* Section 6: Multi-Platform Market Sentiment & Social Intelligence */}
+        <section id="section-sentiment" className="scroll-mt-36 space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                06
+              </span>
+              <h2 className="text-base font-bold text-white uppercase tracking-wider font-sans">
+                Multi-Platform Market Sentiment &amp; Social Intelligence
+              </h2>
+            </div>
+            <span className="text-[11px] font-mono text-zinc-400">30-Day Signal Radar</span>
+          </div>
+          <SentimentTab analysis={analysis} />
         </section>
       </div>
     </div>

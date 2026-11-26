@@ -282,6 +282,27 @@ export function GenerateButton({
           filter: drop-shadow(0 0 3px hsl(var(--highlight-color-hue), 100%, 70%)) drop-shadow(0 -4px 6px rgba(0,0,0,0.6));
           animation: none;
         }
+
+        /* Idle disabled state: keep uniform letter & icon brightness without pulsing */
+        .gen-btn:disabled:not([data-generating="true"]) {
+          cursor: not-allowed;
+        }
+        .gen-btn:disabled:not([data-generating="true"]) .gen-btn-letter {
+          animation: none;
+          color: rgba(255, 255, 255, 0.72);
+          text-shadow: none;
+        }
+        .gen-btn:disabled:not([data-generating="true"]) .gen-btn-svg {
+          animation: none;
+          opacity: 0.72;
+          filter: none;
+        }
+        .gen-btn:disabled:not([data-generating="true"]):hover {
+          border: solid 1px rgba(255, 255, 255, 0.133);
+        }
+        .gen-btn:disabled:not([data-generating="true"]):hover::after {
+          opacity: 0;
+        }
       `}</style>
 
       <button

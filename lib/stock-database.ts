@@ -106,6 +106,9 @@ export const POPULAR_INDIAN_STOCKS: StockLookupItem[] = [
   { name: 'SRF Ltd', symbol: 'SRF', sector: 'Chemicals', industry: 'Fluorochemicals & Packaging Films', popular: false, marketCap: 'Large Cap', exchange: 'NSE/BSE' },
   { name: 'Gujarat Fluorochemicals Ltd', symbol: 'FLUOROCHEM', sector: 'Chemicals', industry: 'Fluoropolymers & Specialty Chemicals', popular: false, marketCap: 'Mid Cap', exchange: 'NSE/BSE' },
   { name: 'Deepak Nitrite Ltd', symbol: 'DEEPAKNTR', sector: 'Chemicals', industry: 'Phenolics & Basic Chemicals', popular: false, marketCap: 'Mid Cap', exchange: 'NSE/BSE' },
+
+  // Logistics & Transportation
+  { name: 'VRL Logistics Ltd', symbol: 'VRLLOG', sector: 'Logistics', industry: 'Goods Transport & Parcel Delivery', popular: true, marketCap: 'Small Cap', exchange: 'NSE/BSE' },
 ];
 
 export const SECTOR_FILTERS = [
@@ -122,4 +125,5 @@ export const SECTOR_FILTERS = [
   'Chemicals',
   'Metals & Mining',
   'New Age Tech',
+  'Logistics',
 ];

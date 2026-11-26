@@ -57,26 +57,28 @@ export default function SegmentDonutChart({
   }));
 
   const rawTotal = parsedItems.reduce((acc, curr) => acc + curr.numericVal, 0);
-  const totalWeight = rawTotal > 0 ? rawTotal : parsedItems.length;
 
-  const items = parsedItems.map((item) => {
+  const items = parsedItems.reduce<
+    Array<(typeof parsedItems)[number] & { normalizedPct: number; startPercent: number }>
+  >((acc, item) => {
     const normalizedPct =
       rawTotal > 0
         ? Number(((item.numericVal / rawTotal) * 100).toFixed(1))
         : Number((100 / (parsedItems.length || 1)).toFixed(1));
-    return {
+    const prevEnd = acc.length > 0 ? acc[acc.length - 1].startPercent + acc[acc.length - 1].normalizedPct : 0;
+    acc.push({
       ...item,
       normalizedPct,
-    };
-  });
+      startPercent: prevEnd,
+    });
+    return acc;
+  }, []);
 
   // SVG parameters
   const size = 170;
   const strokeWidth = 26;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-
-  let accumulatedPercent = 0;
 
   const activeIndex = hoveredIdx !== null ? hoveredIdx : 0;
   const activeItem = items[activeIndex];
@@ -112,8 +114,7 @@ export default function SegmentDonutChart({
               {/* Segment Slices */}
               {items.map((item, idx) => {
                 const strokeDasharray = `${(item.normalizedPct / 100) * circumference} ${circumference}`;
-                const strokeDashoffset = -((accumulatedPercent / 100) * circumference);
-                accumulatedPercent += item.normalizedPct;
+                const strokeDashoffset = -((item.startPercent / 100) * circumference);
                 const color = PALETTE[idx % PALETTE.length];
                 const isHovered = hoveredIdx === idx;
 

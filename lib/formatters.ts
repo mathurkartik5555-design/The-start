@@ -152,8 +152,9 @@ export function formatMultiplier(val: string | number | null | undefined): strin
   if (val === null || val === undefined || val === '') return '—';
   const str = String(val).trim();
   if (str === '—' || str === '-' || str === 'N/A') return '—';
-  if (str.toLowerCase().endsWith('x')) return str;
-  const num = parseFloat(str.replace(/[^0-9.-]/g, ''));
+  const firstMatch = str.match(/-?\d+(?:\.\d+)?/);
+  if (!firstMatch) return str;
+  const num = parseFloat(firstMatch[0]);
   if (isNaN(num)) return str;
   return `${num.toFixed(1)}x`;
 }

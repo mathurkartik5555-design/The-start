@@ -6,40 +6,28 @@ import {
   Bookmark, 
   Search, 
   Share2, 
-  Sparkles, 
   LogOut, 
   LogIn, 
   FileText,
-  Layers,
-  HelpCircle,
-  Check,
-  Bot
+  Check
 } from 'lucide-react';
-
-import { GooeyTextReveal } from '@/components/ui/gooey-text-reveal';
 
 export interface NavbarProps {
   onOpenWatchlist: () => void;
   watchlistCount: number;
-  onOpenGlossary: () => void;
-  onOpenComparison: () => void;
   currentCompanyTicker?: string;
   onExportReport?: () => void;
   isExporting?: boolean;
   onOpenCommandPalette?: () => void;
-  onOpenCopilot?: () => void;
 }
 
 export default function Navbar({
   onOpenWatchlist,
   watchlistCount,
-  onOpenGlossary,
-  onOpenComparison,
   currentCompanyTicker,
   onExportReport,
   isExporting = false,
   onOpenCommandPalette,
-  onOpenCopilot,
 }: NavbarProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
@@ -88,17 +76,17 @@ export default function Navbar({
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-zinc-950/40 backdrop-blur-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
         {/* Brand Logo & Tag */}
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-white/20 to-white/5 border border-white/20 flex items-center justify-center font-mono font-black text-white text-sm shadow-[inset_0_1px_1px_rgba(255,255,255,0.4)] backdrop-blur-md">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-white/20 to-white/5 border border-white/20 flex items-center justify-center font-mono font-black text-white text-sm shadow-[inset_0_1px_1px_rgba(255,255,255,0.4)] backdrop-blur-md shrink-0">
             F
           </div>
-          <div className="flex items-center gap-2 font-sans">
-            <span className="text-lg font-bold tracking-tight text-white liquid-metal-text">
+          <div className="flex items-center gap-2 font-sans whitespace-nowrap">
+            <span className="text-lg font-bold tracking-tight text-white liquid-metal-text whitespace-nowrap">
               Financialist
             </span>
-            <span className="text-[10px] uppercase font-mono tracking-wider px-1.5 py-0.2 rounded bg-white/[0.05] text-zinc-400 border border-white/10 font-semibold backdrop-blur-sm">
+            <span className="text-[10px] uppercase font-mono tracking-wider px-1.5 py-0.5 rounded bg-white/[0.05] text-zinc-400 border border-white/10 font-semibold backdrop-blur-sm whitespace-nowrap shrink-0">
               NSE • BSE
             </span>
           </div>
@@ -109,68 +97,32 @@ export default function Navbar({
           <button
             id="nav-search-palette-btn"
             onClick={onOpenCommandPalette}
-            className="hidden md:flex items-center justify-between gap-3 px-3 py-1.5 w-64 lg:w-80 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-white/20 text-xs text-zinc-400 hover:text-zinc-200 transition-all cursor-pointer font-sans backdrop-blur-xl shadow-sm"
+            className="hidden md:flex items-center justify-between gap-2 px-3 py-1.5 flex-1 min-w-[175px] max-w-[248px] xl:max-w-[288px] rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-white/20 text-xs text-zinc-400 hover:text-zinc-200 transition-all cursor-pointer font-sans backdrop-blur-xl shadow-sm"
             title="Search Equities or Trigger Actions (⌘K)"
           >
-            <div className="flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Search equities, actions...</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Search className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="truncate whitespace-nowrap">Search equities, actions...</span>
             </div>
-            <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-mono text-zinc-400">
+            <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-mono text-zinc-400 shrink-0 whitespace-nowrap">
               ⌘K
             </kbd>
           </button>
         )}
 
         {/* Right Nav Actions & Shortcut Badges */}
-        <div className="flex items-center gap-2">
-          {/* AI Copilot Drawer Trigger Button */}
-          {onOpenCopilot && (
-            <button
-              id="nav-copilot-btn"
-              onClick={onOpenCopilot}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-purple-300 hover:text-purple-200 bg-purple-950/40 hover:bg-purple-900/50 rounded-xl border border-purple-700/40 backdrop-blur-xl transition-all cursor-pointer shadow-sm"
-              title="Open AI Research Copilot (⌘J)"
-            >
-              <Bot className="w-3.5 h-3.5 text-purple-400" />
-              <span className="hidden sm:inline">Copilot</span>
-              <kbd className="hidden lg:inline-flex px-1 py-0.2 rounded bg-purple-900/60 border border-purple-700/50 text-[9px] font-mono text-purple-300">
-                ⌘J
-              </kbd>
-            </button>
-          )}
-
-          {/* Quick Glossary */}
-          <button
-            id="nav-glossary-btn"
-            onClick={onOpenGlossary}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all cursor-pointer shadow-sm"
-            title="Financial Terminology Glossary"
-          >
-            <HelpCircle className="w-3.5 h-3.5 text-zinc-400" />
-            <span className="hidden md:inline">Glossary</span>
-          </button>
-
-          {/* Peer Comparison */}
-          <button
-            id="nav-compare-btn"
-            onClick={onOpenComparison}
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all cursor-pointer shadow-sm"
-          >
-            <Layers className="w-3.5 h-3.5 text-zinc-400" />
-            <span className="hidden md:inline">Compare</span>
-          </button>
-
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Export PDF */}
           {currentCompanyTicker && onExportReport && (
             <button
               id="nav-export-btn"
               onClick={onExportReport}
               disabled={isExporting}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all disabled:opacity-50 cursor-pointer shadow-sm"
+              className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all disabled:opacity-50 cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+              title="Export PDF Report"
             >
-              <FileText className="w-3.5 h-3.5 text-zinc-400" />
-              <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'Export'}</span>
+              <FileText className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <span className="hidden lg:inline">{isExporting ? 'Exporting...' : 'Export'}</span>
             </button>
           )}
 
@@ -178,12 +130,13 @@ export default function Navbar({
           <button
             id="nav-watchlist-btn"
             onClick={onOpenWatchlist}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-200 bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all relative cursor-pointer shadow-sm"
+            className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 text-xs font-medium text-zinc-200 bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all relative cursor-pointer shadow-sm whitespace-nowrap shrink-0"
+            title="Watchlist"
           >
-            <Bookmark className="w-3.5 h-3.5 text-amber-400" />
-            <span className="hidden sm:inline">Watchlist</span>
+            <Bookmark className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="hidden lg:inline">Watchlist</span>
             {watchlistCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
                 {watchlistCount}
               </span>
             )}
@@ -193,7 +146,7 @@ export default function Navbar({
           <button
             id="nav-share-btn"
             onClick={handleShare}
-            className="p-1.5 text-zinc-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all cursor-pointer shadow-sm"
+            className="p-1.5 text-zinc-400 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] rounded-xl border border-white/10 backdrop-blur-xl transition-all cursor-pointer shadow-sm shrink-0"
             title="Copy app link"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
@@ -201,7 +154,7 @@ export default function Navbar({
 
           {/* Auth Profile / Login */}
           {user ? (
-            <div className="flex items-center gap-2 pl-2 border-l border-white/10">
+            <div className="flex items-center gap-2 pl-2 border-l border-white/10 shrink-0">
               <div className="flex items-center gap-2">
                 {user.photoURL ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -233,9 +186,9 @@ export default function Navbar({
               id="nav-signin-btn"
               onClick={handleSignIn}
               disabled={isAuthLoading}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-950 bg-gradient-to-r from-zinc-100 to-zinc-200 hover:from-white hover:to-zinc-100 rounded-xl transition-all shadow-[0_2px_12px_rgba(255,255,255,0.15)] disabled:opacity-50 cursor-pointer active:scale-[0.98]"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-950 bg-gradient-to-r from-zinc-100 to-zinc-200 hover:from-white hover:to-zinc-100 rounded-xl transition-all shadow-[0_2px_12px_rgba(255,255,255,0.15)] disabled:opacity-50 cursor-pointer active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <LogIn className="w-3.5 h-3.5 shrink-0" />
               <span>{isAuthLoading ? '...' : 'Sign In'}</span>
             </button>
           )}

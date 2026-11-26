@@ -21,10 +21,18 @@ interface GovernanceTabProps {
 }
 
 export default function GovernanceTab({ analysis }: GovernanceTabProps) {
-  const s3 = analysis.section3;
-  const s5 = analysis.section5;
-  const s7 = analysis.section7;
+  const s3 = analysis.section3 || ({} as CompanyAnalysis['section3']);
+  const s5 = analysis.section5 || ({} as CompanyAnalysis['section5']);
+  const s7 = analysis.section7 || ({} as CompanyAnalysis['section7']);
   const km = analysis.section2?.keyMetrics;
+
+  const managementVision = s3.managementVision || [];
+  const growthGuidance = s3.growthGuidance || [];
+  const capexAndExpansionPlans = s3.capexAndExpansionPlans || [];
+  const strategicPivots = s3.strategicPivots || [];
+  const weaknesses = s5.weaknesses || [];
+  const macroTailwinds = s7.macroTailwinds || [];
+  const macroHeadwinds = s7.macroHeadwinds || [];
 
   const isZeroDebt = km?.debtToEquity?.toLowerCase().includes('zero') || km?.debtToEquity === '0.00' || km?.debtToEquity === '0';
 
@@ -95,7 +103,7 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
               </span>
             </div>
             <span className="text-[10px] font-mono text-zinc-500">
-              {s3.growthGuidance.length} Guidance Items
+              {growthGuidance.length} Guidance Items
             </span>
           </div>
 
@@ -105,7 +113,7 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
                 Strategic Vision
               </span>
               <div className="space-y-1.5">
-                {s3.managementVision.map((v: string, i: number) => (
+                {managementVision.map((v: string, i: number) => (
                   <div key={i} className="text-xs text-zinc-300 flex items-start gap-2">
                     <span className="text-emerald-400 font-bold mt-0.5">•</span>
                     <span className="leading-relaxed">{v}</span>
@@ -119,7 +127,7 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
                 Medium-Term Growth Outlook
               </span>
               <div className="space-y-1.5">
-                {s3.growthGuidance.map((g: string, i: number) => (
+                {growthGuidance.map((g: string, i: number) => (
                   <div key={i} className="text-xs text-zinc-300 flex items-start gap-2">
                     <span className="text-emerald-400 font-bold mt-0.5">•</span>
                     <span className="leading-relaxed">{g}</span>
@@ -140,13 +148,13 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
               </span>
             </div>
             <span className="text-[10px] font-mono text-zinc-500">
-              {s3.capexAndExpansionPlans.length} Projects
+              {capexAndExpansionPlans.length} Projects
             </span>
           </div>
 
           <div className="space-y-3">
             <div className="space-y-2">
-              {s3.capexAndExpansionPlans.map((cp: string, i: number) => (
+              {capexAndExpansionPlans.map((cp: string, i: number) => (
                 <div key={i} className="p-3 rounded-lg bg-zinc-900/40 border border-zinc-800/40 space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-white">Capex Initiative #{i + 1}</span>
@@ -159,13 +167,13 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
               ))}
             </div>
 
-            {s3.strategicPivots.length > 0 && (
+            {strategicPivots.length > 0 && (
               <div className="pt-2 border-t border-zinc-800/40">
                 <span className="text-[10px] uppercase tracking-wider font-semibold text-zinc-500 block mb-1.5 font-mono">
                   Strategic Pivots &amp; New Ventures
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {s3.strategicPivots.map((nv: string, i: number) => (
+                  {strategicPivots.map((nv: string, i: number) => (
                     <span
                       key={i}
                       className="px-2 py-1 rounded text-xs bg-zinc-900 text-zinc-300 border border-zinc-800"
@@ -190,12 +198,12 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
             </span>
           </div>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            {s5.weaknesses.length} Risk Factors
+            {weaknesses.length} Risk Factors
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {s5.weaknesses.map((w: any, i: number) => (
+          {weaknesses.map((w: any, i: number) => (
             <div
               key={i}
               className="p-3.5 rounded-lg bg-zinc-900/40 border border-zinc-800/40 space-y-2 hover:border-zinc-700/60 transition-colors"
@@ -210,7 +218,7 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
               </div>
 
               <div className="space-y-1">
-                {w.bulletPoints.map((b: string, j: number) => (
+                {(w.bulletPoints || []).map((b: string, j: number) => (
                   <div key={j} className="text-xs text-zinc-400 flex items-start gap-1.5">
                     <span className="text-rose-400 font-bold mt-0.5">•</span>
                     <span className="leading-relaxed">{b}</span>
@@ -237,7 +245,7 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
               <span>Industry Tailwinds</span>
             </div>
             <div className="space-y-1.5">
-              {s7.macroTailwinds.map((tw: string, i: number) => (
+              {macroTailwinds.map((tw: string, i: number) => (
                 <div key={i} className="text-xs text-zinc-300 flex items-start gap-1.5">
                   <span className="text-emerald-400 font-bold">•</span>
                   <span className="leading-relaxed">{tw}</span>
@@ -253,7 +261,7 @@ export default function GovernanceTab({ analysis }: GovernanceTabProps) {
               <span>Macro &amp; Regulatory Headwinds</span>
             </div>
             <div className="space-y-1.5">
-              {s7.macroHeadwinds.map((hw: string, i: number) => (
+              {macroHeadwinds.map((hw: string, i: number) => (
                 <div key={i} className="text-xs text-zinc-300 flex items-start gap-1.5">
                   <span className="text-rose-400 font-bold">•</span>
                   <span className="leading-relaxed">{hw}</span>

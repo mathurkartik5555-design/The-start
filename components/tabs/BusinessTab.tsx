@@ -20,17 +20,25 @@ interface BusinessTabProps {
 }
 
 export default function BusinessTab({ analysis }: BusinessTabProps) {
-  const s1 = analysis.section1;
-  const s4 = analysis.section4;
-  const s6 = analysis.section6;
-  const s8 = analysis.section8;
+  const s1 = analysis.section1 || ({} as CompanyAnalysis['section1']);
+  const s4 = analysis.section4 || ({} as CompanyAnalysis['section4']);
+  const s6 = analysis.section6 || ({} as CompanyAnalysis['section6']);
+  const s8 = analysis.section8 || ({} as CompanyAnalysis['section8']);
+
+  const revenueMix = s1.revenueMix || [];
+  const customerMix = s1.customerMix || [];
+  const geographyMix = s1.geographyMix || [];
+  const strengths = s4.strengths || [];
+  const peers = s6.directPeersNSEBSE || [];
+  const pricingNotes = s6.pricingPowerAndMoatAssessment || [];
+  const touchpoints = s8.relatableTouchpoints || [];
 
   return (
     <div className="space-y-6">
       {/* 1. Segment Revenue Breakdown & Geography/Customer Mix */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-6">
-          <SegmentDonutChart revenueMix={s1.revenueMix} />
+          <SegmentDonutChart revenueMix={revenueMix} />
         </div>
 
         {/* Customer & Geography Mix */}
@@ -43,7 +51,7 @@ export default function BusinessTab({ analysis }: BusinessTabProps) {
               </span>
             </div>
             <span className="text-[11px] font-mono text-zinc-400">
-              {s1.customerMix?.length || 0} Customer Segments
+              {customerMix.length} Customer Segments
             </span>
           </div>
 
@@ -53,7 +61,7 @@ export default function BusinessTab({ analysis }: BusinessTabProps) {
               Customer Classification
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {s1.customerMix?.map((cust, i) => (
+              {customerMix.map((cust, i) => (
                 <div key={i} className="p-2.5 rounded-lg bg-zinc-900/40 border border-zinc-800/40">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-bold text-white">{cust.category}</span>
@@ -68,13 +76,13 @@ export default function BusinessTab({ analysis }: BusinessTabProps) {
           </div>
 
           {/* Geographic Mix */}
-          {s1.geographyMix && s1.geographyMix.length > 0 && (
+          {geographyMix.length > 0 && (
             <div className="space-y-2 pt-2 border-t border-zinc-800/40">
               <span className="text-[10px] uppercase tracking-wider font-semibold text-zinc-400">
                 Geographic Revenue Distribution
               </span>
               <div className="grid grid-cols-2 gap-2">
-                {s1.geographyMix.map((geo, i) => (
+                {geographyMix.map((geo, i) => (
                   <div
                     key={i}
                     className="p-2.5 rounded-lg bg-zinc-900/40 border border-zinc-800/40 flex items-center justify-between"
@@ -101,12 +109,12 @@ export default function BusinessTab({ analysis }: BusinessTabProps) {
             </span>
           </div>
           <span className="text-[11px] font-mono text-zinc-400">
-            {s4.strengths.length} Core Moats
+            {strengths.length} Core Moats
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {s4.strengths.map((st, idx) => (
+          {strengths.map((st, idx) => (
             <div
               key={idx}
               className="p-4 rounded-lg bg-zinc-900/40 border border-zinc-800/40 space-y-2"
@@ -120,7 +128,7 @@ export default function BusinessTab({ analysis }: BusinessTabProps) {
                 )}
               </div>
               <ul className="space-y-1.5 pt-1">
-                {st.bulletPoints.map((bp, i) => (
+                {(st.bulletPoints || []).map((bp, i) => (
                   <li key={i} className="text-xs text-zinc-300 flex items-start gap-2">
                     <span className="text-emerald-400 font-bold mt-0.5">•</span>
                     <span className="leading-relaxed">{bp}</span>
@@ -136,20 +144,20 @@ export default function BusinessTab({ analysis }: BusinessTabProps) {
       <PeerBenchmarkChart
         currentTicker={analysis.tickerSymbol}
         currentCompanyName={analysis.companyName}
-        peers={s6.directPeersNSEBSE}
-        pricingPowerNotes={s6.pricingPowerAndMoatAssessment}
+        peers={peers}
+        pricingPowerNotes={pricingNotes}
       />
 
       {/* 4. Real-World Consumer Touchpoints */}
       <DisclosureSection
         title="Real-World Consumer Touchpoints & Daily Brand Presence"
         subtitle={s8.realWorldCaseNarrative}
-        badge={`${s8.relatableTouchpoints.length} Brands`}
+        badge={`${touchpoints.length} Brands`}
         icon={<ShoppingBag className="w-4 h-4 text-emerald-400" />}
         defaultOpen={true}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
-          {s8.relatableTouchpoints.map((tp, idx) => (
+          {touchpoints.map((tp, idx) => (
             <div
               key={idx}
               className="p-3.5 rounded-lg bg-zinc-900/60 border border-zinc-800/60 space-y-1.5"

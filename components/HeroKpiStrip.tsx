@@ -202,7 +202,7 @@ export default function HeroKpiStrip({
               Debt / Equity
             </span>
             <div className="text-base sm:text-lg font-bold font-mono text-zinc-100 tabular-nums mt-0.5">
-              {formatParentheses(km.debtToEquity.includes('Zero') ? '0.00 (Zero Debt)' : km.debtToEquity)}
+              {formatParentheses((km.debtToEquity || '—').includes('Zero') ? '0.00 (Zero Debt)' : km.debtToEquity || '—')}
             </div>
           </div>
         </div>

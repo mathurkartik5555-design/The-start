@@ -1,3 +1,5 @@
+import { POPULAR_INDIAN_STOCKS } from './stock-database';
+
 /**
  * Live Indian Market Data resolver and fetcher.
  * Retrieves real-time audited quotes, 52-week ranges, and audited financial statements
@@ -54,12 +56,15 @@ export async function resolveIndianTicker(query: string): Promise<string> {
   const directMap: Record<string, string> = {
     'ITC': 'ITC.NS',
     'ITC LIMITED': 'ITC.NS',
+    'ITC LTD': 'ITC.NS',
     'RELIANCE': 'RELIANCE.NS',
     'RELIANCE INDUSTRIES': 'RELIANCE.NS',
-    'TATA MOTORS': 'TMCV.NS',
-    'TATAMOTORS': 'TMCV.NS',
+    'RELIANCE INDUSTRIES LTD': 'RELIANCE.NS',
+    'TATA MOTORS': 'TATAMOTORS.NS',
+    'TATAMOTORS': 'TATAMOTORS.NS',
     'TRENT': 'TRENT.NS',
     'TRENT LIMITED': 'TRENT.NS',
+    'TRENT LTD': 'TRENT.NS',
     'HDFC BANK': 'HDFCBANK.NS',
     'HDFCBANK': 'HDFCBANK.NS',
     'HUL': 'HINDUNILVR.NS',
@@ -101,20 +106,72 @@ export async function resolveIndianTicker(query: string): Promise<string> {
     'VRL LOGISTICS': 'VRLLOG.NS',
   };
 
-  const upperQuery = cleanQuery.toUpperCase();
+  // Handle comparison queries like "ITC vs HINDUNILVR" by resolving the primary ticker
+  const primaryQuery = cleanQuery.split(/\s+vs\.?\s+/i)[0]?.trim() || cleanQuery;
+  const upperQuery = primaryQuery.toUpperCase();
+
   if (directMap[upperQuery]) {
     return directMap[upperQuery];
   }
 
+  // Extract parenthesized symbol e.g. "Reliance Industries Ltd (RELIANCE)" or "Kaynes Technology (KAYNES)"
+  const parenMatch = primaryQuery.match(/\(([A-Za-z0-9&.-]+)\)\s*$/);
+  const parenInner = parenMatch?.[1]?.toUpperCase();
+  if (parenInner) {
+    if (directMap[parenInner]) return directMap[parenInner];
+    if (parenInner.endsWith('.NS') || parenInner.endsWith('.BO')) return parenInner;
+    const dbMatch = POPULAR_INDIAN_STOCKS.find((s) => s.symbol.toUpperCase() === parenInner);
+    if (dbMatch) return `${dbMatch.symbol.toUpperCase()}.NS`;
+  }
+
+  // Check exact match in POPULAR_INDIAN_STOCKS by symbol or name
+  const exactDb = POPULAR_INDIAN_STOCKS.find(
+    (s) => s.symbol.toUpperCase() === upperQuery || s.name.toUpperCase() === upperQuery
+  );
+  if (exactDb) {
+    return `${exactDb.symbol.toUpperCase()}.NS`;
+  }
+
+  // Handle combined "Name SYMBOL" inputs like "Reliance RELIANCE" or "ITC Ltd ITC"
+  const tokens = upperQuery.split(/\s+/).filter(Boolean);
+  if (tokens.length > 1) {
+    const lastToken = tokens[tokens.length - 1];
+    if (directMap[lastToken]) return directMap[lastToken];
+    const tokenDb = POPULAR_INDIAN_STOCKS.find((s) => s.symbol.toUpperCase() === lastToken);
+    if (tokenDb) return `${tokenDb.symbol.toUpperCase()}.NS`;
+
+    const firstToken = tokens[0];
+    if (tokens.every((t) => t === firstToken)) {
+      if (directMap[firstToken]) return directMap[firstToken];
+      const dupDb = POPULAR_INDIAN_STOCKS.find((s) => s.symbol.toUpperCase() === firstToken);
+      if (dupDb) return `${dupDb.symbol.toUpperCase()}.NS`;
+    }
+  }
+
   // If already ends in .NS or .BO
-  if (upperQuery.endsWith('.NS') || upperQuery.endsWith('.BO')) {
+  if (!upperQuery.includes(' ') && (upperQuery.endsWith('.NS') || upperQuery.endsWith('.BO'))) {
     return upperQuery;
   }
+
+  // Deduplicate repeated tokens for Yahoo search (e.g., "Reliance RELIANCE" -> "Reliance")
+  const uniqueTokens: string[] = [];
+  const seenLower = new Set<string>();
+  const strippedQuery = parenInner
+    ? primaryQuery.replace(/\([A-Za-z0-9&.-]+\)\s*$/, '').trim()
+    : primaryQuery;
+  for (const tok of strippedQuery.split(/\s+/).filter(Boolean)) {
+    const low = tok.toLowerCase();
+    if (!seenLower.has(low)) {
+      seenLower.add(low);
+      uniqueTokens.push(tok);
+    }
+  }
+  const searchTerm = parenInner || uniqueTokens.join(' ') || primaryQuery;
 
   // Search Yahoo Finance for the best NSE/BSE match
   try {
     const searchUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
-      cleanQuery
+      searchTerm
     )}&quotesCount=6`;
     const res = await fetch(searchUrl, {
       headers: {
@@ -148,7 +205,8 @@ export async function resolveIndianTicker(query: string): Promise<string> {
     console.warn('Ticker search lookup error:', err);
   }
 
-  return `${upperQuery.replace(/[^A-Z0-9]/g, '')}.NS`;
+  const fallbackToken = searchTerm.toUpperCase().replace(/[^A-Z0-9&-]/g, '');
+  return `${fallbackToken || 'EQUITY'}.NS`;
 }
 
 /**

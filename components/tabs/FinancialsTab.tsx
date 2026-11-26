@@ -21,8 +21,8 @@ interface FinancialsTabProps {
 }
 
 export default function FinancialsTab({ analysis }: FinancialsTabProps) {
-  const s2 = analysis.section2;
-  const km = s2.keyMetrics;
+  const s2 = analysis.section2 || ({} as CompanyAnalysis['section2']);
+  const km = s2.keyMetrics || ({} as CompanyAnalysis['section2']['keyMetrics']);
 
   const revDelta = parseDelta(km.revenueGrowthYoY);
   const patDelta = parseDelta(km.patGrowthYoY);
@@ -33,25 +33,25 @@ export default function FinancialsTab({ analysis }: FinancialsTabProps) {
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-3">
         <MetricCard
           label="Gross Revenue (LTM)"
-          value={formatIndianCurrency(km.revenueLatest)}
+          value={formatIndianCurrency(km.revenueLatest || '—')}
           delta={revDelta}
           footnote="Audited Topline Sales"
         />
         <MetricCard
           label="Net Profit (PAT)"
-          value={formatIndianCurrency(km.netProfitPAT)}
+          value={formatIndianCurrency(km.netProfitPAT || '—')}
           delta={patDelta}
           footnote="Bottomline PAT"
         />
         <MetricCard
           label="Operating EBITDA Margin"
-          value={km.ebitdaMargin}
+          value={km.ebitdaMargin || '—'}
           footnote="Operational Pricing Power"
         />
         <MetricCard
           label="Return on Capital (ROCE)"
-          value={km.roce}
-          subValue={`ROE: ${km.roe}`}
+          value={km.roce || '—'}
+          subValue={`ROE: ${km.roe || '—'}`}
           footnote="Capital Allocation Efficiency"
         />
         <MetricCard
@@ -66,7 +66,7 @@ export default function FinancialsTab({ analysis }: FinancialsTabProps) {
         />
         <MetricCard
           label="Debt to Equity"
-          value={km.debtToEquity}
+          value={km.debtToEquity || '—'}
           footnote="Leverage & Solvency Risk"
         />
         <MetricCard

@@ -1,8 +1,12 @@
 "use client";
 
-import React, { memo, forwardRef, useState, useEffect } from "react";
+import React, { memo, forwardRef, useSyncExternalStore } from "react";
 import { LiquidMetal as LiquidMetalShader } from "@paper-design/shaders-react";
 import { cn } from "@/lib/utils";
+
+const emptySubscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 // ============================================================================
 // LiquidMetal - Base WebGL fluid shader wrapper component
@@ -37,11 +41,7 @@ export const LiquidMetal = memo(function LiquidMetal({
   className,
   style,
 }: LiquidMetalProps) {
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  const isMounted = useSyncExternalStore(emptySubscribe, getClientSnapshot, getServerSnapshot);
 
   if (!isMounted) {
     return (

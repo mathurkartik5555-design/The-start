@@ -2,14 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import {
-  Cpu,
   Zap,
   Lightbulb,
   ArrowRight,
   ArrowLeft,
-  ShieldCheck,
-  TrendingUp,
 } from 'lucide-react';
+import { ThinkingOrb } from 'thinking-orbs';
 
 const TELEMETRY_STREAMS = [
   {
@@ -157,24 +155,22 @@ export default function AnalysisSkeleton() {
         />
 
         {/* Top Header: Title & Overclock Turbo Button */}
-        <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-zinc-800/80 relative z-10">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3.5 border-b border-zinc-800/80 relative z-10">
+          <div className="flex items-center gap-3.5">
             <div
-              className={`relative flex items-center justify-center w-10 h-10 rounded-xl bg-zinc-950 border shadow-lg transition-all duration-300 flex-shrink-0 ${
+              className={`relative flex items-center justify-center p-0.5 rounded-2xl bg-zinc-950/90 border shadow-lg transition-all duration-300 flex-shrink-0 ${
                 isOverclocked
                   ? 'border-amber-500/60 shadow-amber-950/50'
                   : 'border-emerald-500/50 shadow-emerald-950/50'
               }`}
             >
-              <div
-                className={`absolute inset-0 rounded-xl border-2 border-t-transparent animate-spin ${
-                  isOverclocked ? 'border-amber-400' : 'border-emerald-400'
-                }`}
-              />
-              <Cpu
-                className={`w-4 h-4 animate-pulse ${
-                  isOverclocked ? 'text-amber-400' : 'text-emerald-400'
-                }`}
+              <ThinkingOrb
+                state="searching"
+                size={64}
+                theme="dark"
+                color={isOverclocked ? '#fbbf24' : '#34d399'}
+                speed={isOverclocked ? 1.8 : 1}
+                aria-label="Searching and auditing equity filings"
               />
             </div>
 
@@ -204,19 +200,19 @@ export default function AnalysisSkeleton() {
             </div>
           </div>
 
-          {/* ⚡ Overclock Button */}
+          {/* Overclock Button */}
           <button
             type="button"
             onClick={() => setIsOverclocked(!isOverclocked)}
-            className={`px-2.5 py-1 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${
+            className={`px-2.5 py-1 rounded-xl border text-xs font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0 ${
               isOverclocked
                 ? 'bg-amber-500 text-zinc-950 border-amber-400 shadow-md shadow-amber-500/30 scale-105'
                 : 'bg-zinc-900 hover:bg-zinc-800 text-amber-300 border-amber-500/30 hover:border-amber-500/60'
             }`}
             title="Click to double neural extraction speed"
           >
-            <Zap className={`w-3.5 h-3.5 ${isOverclocked ? 'fill-zinc-950 text-zinc-950' : 'fill-amber-400 text-amber-400 animate-pulse'}`} />
-            <span>{isOverclocked ? '⚡ 2X OVERCLOCKED' : '⚡ Overclock'}</span>
+            <Zap className={`w-3.5 h-3.5 shrink-0 ${isOverclocked ? 'fill-zinc-950 text-zinc-950' : 'fill-amber-400 text-amber-400 animate-pulse'}`} />
+            <span>{isOverclocked ? '2X OVERCLOCKED' : 'Overclock'}</span>
           </button>
         </div>
 

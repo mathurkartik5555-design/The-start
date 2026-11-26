@@ -128,13 +128,16 @@ export default function HomePage() {
       if (res.ok) {
         const json = await res.json();
         if (json.quote) {
-          setAnalysis((prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              currentPriceApprox: `₹${json.quote.nsePrice.toFixed(2)} (NSE Live)`,
-            };
-          });
+          const livePrice = json.quote.price ?? json.quote.nsePrice;
+          if (typeof livePrice === 'number') {
+            setAnalysis((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                currentPriceApprox: `₹${livePrice.toFixed(2)} (${json.quote.exchange || 'NSE'} Live)`,
+              };
+            });
+          }
         }
       }
     } catch (err) {
@@ -204,13 +207,10 @@ export default function HomePage() {
       <Navbar
         onOpenWatchlist={() => setIsWatchlistOpen(true)}
         watchlistCount={watchlist.length}
-        onOpenGlossary={() => setIsGlossaryOpen(true)}
-        onOpenComparison={() => setIsComparisonOpen(true)}
         currentCompanyTicker={analysis?.tickerSymbol}
         onExportReport={handleExportPdf}
         isExporting={isExportingPdf}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-        onOpenCopilot={() => setIsCopilotOpen(true)}
       />
 
       {/* 2. Fixed Editorial Terminal Header Strip (When Stock is Loaded) */}

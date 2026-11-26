@@ -10,7 +10,6 @@ import {
   X, 
   Copy, 
   Check, 
-  RefreshCw, 
   ArrowRight,
   TrendingUp,
   ShieldAlert,
@@ -19,6 +18,7 @@ import {
   FileText
 } from 'lucide-react';
 import { CompanyAnalysis } from '@/lib/types';
+import { ThinkingOrb } from 'thinking-orbs';
 
 export interface FloatingCopilotDrawerProps {
   isOpen: boolean;
@@ -351,15 +351,25 @@ export default function FloatingCopilotDrawer({
           )}
 
           {isLoading && (
-            <div className="w-full bg-[#09090b] border border-zinc-800/90 rounded-2xl p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs text-purple-400 font-mono">
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                <span>Auditing NSE/BSE disclosures &amp; live reports...</span>
+            <div className="w-full bg-[#09090b] border border-zinc-800/90 rounded-2xl p-4 flex items-center gap-4">
+              <div className="shrink-0">
+                <ThinkingOrb
+                  state="searching"
+                  size={64}
+                  theme="dark"
+                  color="#c084fc"
+                  aria-label="Auditing NSE and BSE disclosures"
+                />
               </div>
-              <div className="space-y-1.5 pt-1">
-                <div className="h-3 w-3/4 rounded bg-zinc-800/60 animate-pulse" />
-                <div className="h-3 w-5/6 rounded bg-zinc-800/60 animate-pulse" />
-                <div className="h-3 w-2/3 rounded bg-zinc-800/60 animate-pulse" />
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="text-xs text-purple-400 font-mono">
+                  Auditing NSE/BSE disclosures &amp; live reports...
+                </div>
+                <div className="space-y-1.5">
+                  <div className="h-2.5 w-3/4 rounded bg-zinc-800/60 animate-pulse" />
+                  <div className="h-2.5 w-5/6 rounded bg-zinc-800/60 animate-pulse" />
+                  <div className="h-2.5 w-2/3 rounded bg-zinc-800/60 animate-pulse" />
+                </div>
               </div>
             </div>
           )}

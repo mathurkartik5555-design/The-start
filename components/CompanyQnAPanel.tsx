@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Sparkles, Send, HelpCircle, Bot, Globe, ExternalLink, ArrowRight } from 'lucide-react';
+import { ThinkingOrb } from 'thinking-orbs';
 import { CompanyAnalysis } from '@/lib/types';
 
 interface CompanyQnAPanelProps {
@@ -37,10 +38,10 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
           ticker: analysis.tickerSymbol,
           question: currentQ,
           analysisContext: {
-            revenue: analysis.section2.keyMetrics?.revenueLatest,
-            pat: analysis.section2.keyMetrics?.netProfitPAT,
-            sectors: analysis.section1.sectorsList,
-            strengths: analysis.section4.strengths?.map((s) => s.title),
+            revenue: analysis.section2?.keyMetrics?.revenueLatest,
+            pat: analysis.section2?.keyMetrics?.netProfitPAT,
+            sectors: analysis.section1?.sectorsList,
+            strengths: analysis.section4?.strengths?.map((s) => s.title),
           },
         }),
       });
@@ -51,9 +52,18 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
           ...prev,
           { q: currentQ, a: data.answer, sources: data.sources },
         ]);
+      } else {
+        setChatHistory((prev) => [
+          ...prev,
+          { q: currentQ, a: data.error || 'Unable to retrieve grounded answer.' },
+        ]);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error asking question:', err);
+      setChatHistory((prev) => [
+        ...prev,
+        { q: currentQ, a: err?.message || 'Network error while querying filing copilot.' },
+      ]);
     } finally {
       setIsLoading(false);
     }
@@ -143,6 +153,27 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {isLoading && (
+        <div className="p-4 rounded-xl bg-slate-950/90 border border-indigo-500/30 flex items-center gap-4">
+          <div className="shrink-0">
+            <ThinkingOrb
+              state="searching"
+              size={64}
+              theme="dark"
+              color="#818cf8"
+              aria-label={`Searching disclosures for ${analysis.tickerSymbol}`}
+            />
+          </div>
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <p className="text-xs font-mono font-semibold text-indigo-300">
+              Searching NSE/BSE disclosures &amp; grounded filings for {analysis.tickerSymbol}...
+            </p>
+            <div className="h-2.5 w-4/5 rounded bg-slate-800/70 animate-pulse" />
+            <div className="h-2.5 w-3/5 rounded bg-slate-800/70 animate-pulse" />
+          </div>
         </div>
       )}
 

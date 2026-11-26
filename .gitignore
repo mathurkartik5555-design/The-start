@@ -10,3 +10,7 @@ coverage/
 .vscode/
 tsconfig.tsbuildinfo
 scripts/test-gemini.js
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
