@@ -4,7 +4,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { GoogleGenAI } from '@google/genai';
-import { jsonrepair } from 'jsonrepair';
 import { CompanyAnalysis } from '@/lib/types';
 import { normalizeCompanyAnalysis, sanitizeTickerSymbol } from '@/lib/normalize-analysis';
 import {
@@ -12,90 +11,18 @@ import {
   fetchAuditedMarketData,
   fetchAuditedFundamentals,
 } from '@/lib/market-data';
-
-const apiKey = process.env.GEMINI_API_KEY;
-
-interface PythonResearchReport {
-  metadata?: {
-    query?: string;
-    resolved_ticker?: string;
-    bse_scrip_code?: string | null;
-    bse_scrip_id?: string | null;
-    exchange?: string;
-  };
-  profile?: {
-    company_name?: string;
-    symbol?: string;
-    nse_ticker?: string | null;
-    bse_ticker?: string | null;
-    bse_scrip_code?: string | null;
-    exchange?: string;
-    sector?: string;
-    industry?: string;
-    market_cap_category?: 'Large Cap' | 'Mid Cap' | 'Small Cap' | 'Micro Cap' | 'N/A';
-    description?: string;
-  };
-  market_data?: {
-    current_price?: number | null;
-    fifty_two_week_high?: number | null;
-    fifty_two_week_low?: number | null;
-    change_percent?: number | null;
-    volume?: number | null;
-  };
-  fundamentals?: {
-    market_cap_cr?: number | null;
-    pe_ratio?: number | null;
-    pb_ratio?: number | null;
-    book_value_rs?: number | null;
-    dividend_yield_percent?: number | null;
-    roce_percent?: number | null;
-    roe_percent?: number | null;
-    debt_to_equity?: number | null;
-    borrowings_cr?: number | null;
-    net_worth_cr?: number | null;
-  };
-  financials?: {
-    revenue_latest_cr?: number | null;
-    revenue_growth_yoy_percent?: number | null;
-    opm_percent?: number | null;
-    pat_latest_cr?: number | null;
-    pat_growth_yoy_percent?: number | null;
-    cfo_latest_cr?: number | null;
-    capex_latest_cr?: number | null;
-    free_cash_flow_cr?: number | null;
-  };
-  valuation?: {
-    verdict?: string;
-    summary?: string;
-    ev_ebitda?: number | null;
-    peers?: Array<{
-      peer_name?: string;
-      cmp?: number | null;
-      pe?: number | null;
-      market_cap_cr?: number | null;
-      roce_percent?: number | null;
-    }>;
-  };
-  shareholding?: {
-    promoter_percent?: number | null;
-    fii_percent?: number | null;
-    dii_percent?: number | null;
-    public_percent?: number | null;
-    pledged_percent?: number | null;
-  };
-  filings?: Array<{
-    title?: string;
-    date?: string;
-    category?: string;
-    url?: string | null;
-  }>;
-  news?: Array<{
-    title?: string;
-    source?: string;
-    published_at?: string;
-    url?: string | null;
-  }>;
-}
+import {
+  PythonResearchReport,
+  formatCr,
+  formatPct,
+  formatSignedPct,
+  formatRatio,
+  firstValid,
+  deriveMarketCapCategory,
+  generateAnalysisWithResilience,
+  isUnverifiedAnalysisPayload,
+  synthesizeFallbackCompanyAnalysis,
+} from '@/lib/analyze-resilience';
 
 async function runLiveResearchPipeline(
   query: string,
@@ -160,92 +87,9 @@ async function runLiveResearchPipeline(
   }
 }
 
-function formatCr(val: number | null | undefined): string {
-  if (typeof val === 'number' && Number.isFinite(val)) {
-    return `₹${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`;
-  }
-  return 'N/A';
-}
-
-function formatPct(val: number | null | undefined): string {
-  if (typeof val === 'number' && Number.isFinite(val)) {
-    return `${val.toFixed(2)}%`;
-  }
-  return 'N/A';
-}
-
-function formatSignedPct(val: number | null | undefined): string {
-  if (typeof val === 'number' && Number.isFinite(val)) {
-    return `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`;
-  }
-  return 'N/A';
-}
-
-function formatRatio(val: number | null | undefined, suffix: string = ''): string {
-  if (typeof val === 'number' && Number.isFinite(val)) {
-    return `${val.toFixed(2)}${suffix}`;
-  }
-  return 'N/A';
-}
-
-function firstValid(...vals: Array<string | null | undefined>): string {
-  for (const v of vals) {
-    if (typeof v !== 'string') continue;
-    const t = v.trim();
-    if (
-      !t ||
-      t === 'N/A' ||
-      t === '—' ||
-      t === '-' ||
-      t === 'Live' ||
-      t === 'Audited' ||
-      t === 'Audited Annual' ||
-      t.includes('...')
-    ) {
-      continue;
-    }
-    return t;
-  }
-  return 'N/A';
-}
-
-function safeParseAnalysisJson(rawText: string): CompanyAnalysis {
-  let cleaned = rawText.trim();
-
-  // Strip markdown code fences if present
-  if (cleaned.startsWith('```json')) {
-    cleaned = cleaned.replace(/^```json\s*/, '').replace(/```\s*$/, '');
-  } else if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```\s*/, '').replace(/```\s*$/, '');
-  }
-
-  // Extract from first '{' to last '}'
-  const firstBrace = cleaned.indexOf('{');
-  const lastBrace = cleaned.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    cleaned = cleaned.substring(firstBrace, lastBrace + 1);
-  }
-
-  try {
-    return JSON.parse(cleaned);
-  } catch (e1) {
-    console.warn('Direct JSON.parse failed, running jsonrepair algorithm...');
-    const repaired = jsonrepair(cleaned);
-    return JSON.parse(repaired);
-  }
-}
-
 export async function POST(req: NextRequest) {
   try {
-    if (!apiKey) {
-      return NextResponse.json(
-        {
-          error: 'GEMINI_API_KEY is not configured in server environment (.env)',
-        },
-        { status: 500 }
-      );
-    }
-
+    const apiKey = process.env.GEMINI_API_KEY;
     const { companyQuery } = await req.json();
 
     if (!companyQuery || typeof companyQuery !== 'string' || !companyQuery.trim()) {
@@ -279,7 +123,16 @@ export async function POST(req: NextRequest) {
         ? await fetchAuditedFundamentals(companyQuery)
         : null);
 
-    const ai = new GoogleGenAI({ apiKey });
+    const hasScrapedData = Boolean(researchReport || auditedStats || auditedFundamentals);
+
+    if (!apiKey && !hasScrapedData) {
+      return NextResponse.json(
+        {
+          error: `Could not find verified NSE/BSE market data for "${companyQuery.trim()}" and GEMINI_API_KEY is not configured.`,
+        },
+        { status: 404 }
+      );
+    }
 
     const companyOfficialName = firstValid(
       researchReport?.profile?.company_name,
@@ -291,6 +144,26 @@ export async function POST(req: NextRequest) {
       researchReport?.profile?.symbol || auditedStats?.symbol || resolvedSymbolGuess,
       resolvedSymbolGuess
     );
+    const derivedCapCategory = deriveMarketCapCategory(researchReport, auditedFundamentals);
+
+    if (!apiKey && hasScrapedData) {
+      const synthesized = synthesizeFallbackCompanyAnalysis({
+        companyQuery,
+        companyOfficialName,
+        resolvedSymbol,
+        preferredYahooTicker,
+        researchReport,
+        auditedStats,
+        auditedFundamentals,
+      });
+      return NextResponse.json({
+        success: true,
+        data: synthesized,
+        sourcesCount: synthesized.sources?.length || 0,
+      });
+    }
+
+    const ai = new GoogleGenAI({ apiKey: apiKey! });
 
     const pyPrice = researchReport?.market_data?.current_price;
     const livePriceStr = auditedStats
@@ -311,18 +184,22 @@ export async function POST(req: NextRequest) {
       auditedStats?.price ??
       pyPrice ??
       (auditedFundamentals?.currentPrice
-        ? parseFloat(auditedFundamentals.currentPrice.replace(/[^0-9.]/g, ''))
+        ? parseFloat(auditedFundamentals.currentPrice.replace(/[^0-9.-]/g, ''))
         : NaN);
     const bookValNum =
       researchReport?.fundamentals?.book_value_rs ??
       (auditedFundamentals?.bookValue
-        ? parseFloat(auditedFundamentals.bookValue.replace(/[^0-9.]/g, ''))
+        ? parseFloat(auditedFundamentals.bookValue.replace(/[^0-9.-]/g, ''))
         : NaN);
     const computedPbRatio =
       typeof researchReport?.fundamentals?.pb_ratio === 'number' &&
-      Number.isFinite(researchReport.fundamentals.pb_ratio)
+      Number.isFinite(researchReport.fundamentals.pb_ratio) &&
+      researchReport.fundamentals.pb_ratio > 0
         ? researchReport.fundamentals.pb_ratio.toFixed(2)
-        : Number.isFinite(livePriceNum) && Number.isFinite(bookValNum) && bookValNum > 0
+        : Number.isFinite(livePriceNum) &&
+          livePriceNum > 0 &&
+          Number.isFinite(bookValNum) &&
+          bookValNum > 0
         ? (livePriceNum / bookValNum).toFixed(2)
         : undefined;
 
@@ -331,30 +208,30 @@ export async function POST(req: NextRequest) {
       auditedFundamentals?.marketCap
     );
     const liveRevenue = firstValid(
-      formatCr(researchReport?.financials?.revenue_latest_cr),
+      formatCr(researchReport?.financial_statements?.revenue_latest_cr),
       auditedFundamentals?.salesLatest
     );
     const liveRevGrowth = firstValid(
-      formatSignedPct(researchReport?.financials?.revenue_growth_yoy_percent),
+      formatSignedPct(researchReport?.financial_statements?.revenue_growth_yoy_percent),
       auditedFundamentals?.salesGrowth
     );
     const liveOpm = firstValid(
-      formatPct(researchReport?.financials?.opm_percent),
+      formatPct(researchReport?.financial_statements?.opm_percent),
       auditedFundamentals?.opm
     );
     const livePat = firstValid(
-      formatCr(researchReport?.financials?.pat_latest_cr),
+      formatCr(researchReport?.financial_statements?.pat_latest_cr),
       auditedFundamentals?.netProfitLatest
     );
     const livePatGrowth = firstValid(
-      formatSignedPct(researchReport?.financials?.pat_growth_yoy_percent)
+      formatSignedPct(researchReport?.financial_statements?.pat_growth_yoy_percent)
     );
     const livePe = firstValid(
       formatRatio(researchReport?.fundamentals?.pe_ratio),
       auditedFundamentals?.peRatio
     );
     const livePb = firstValid(computedPbRatio);
-    const liveEvEbitda = firstValid(formatRatio(researchReport?.valuation?.ev_ebitda));
+    const liveEvEbitda = firstValid(formatRatio(researchReport?.valuation_assessment?.ev_ebitda));
     const liveRoce = firstValid(
       formatPct(researchReport?.fundamentals?.roce_percent),
       auditedFundamentals?.roce
@@ -379,12 +256,13 @@ export async function POST(req: NextRequest) {
       formatPct(researchReport?.fundamentals?.dividend_yield_percent),
       auditedFundamentals?.dividendYield
     );
-    const liveCfo = formatCr(researchReport?.financials?.cfo_latest_cr);
-    const liveFcf = formatCr(researchReport?.financials?.free_cash_flow_cr);
+    const liveCfo = formatCr(researchReport?.financial_statements?.cfo_latest_cr);
+    const liveFcf = formatCr(researchReport?.financial_statements?.free_cash_flow_cr);
 
     const peersContext =
-      researchReport?.valuation?.peers && researchReport.valuation.peers.length > 0
-        ? researchReport.valuation.peers
+      researchReport?.valuation_assessment?.peers &&
+      researchReport.valuation_assessment.peers.length > 0
+        ? researchReport.valuation_assessment.peers
             .slice(0, 5)
             .map(
               (p) =>
@@ -395,21 +273,49 @@ export async function POST(req: NextRequest) {
             .join('\n')
         : '  * N/A';
 
-    const shareholdingContext = researchReport?.shareholding
-      ? `Promoter: ${formatPct(researchReport.shareholding.promoter_percent)}, FII: ${formatPct(
-          researchReport.shareholding.fii_percent
-        )}, DII: ${formatPct(researchReport.shareholding.dii_percent)}, Public: ${formatPct(
-          researchReport.shareholding.public_percent
-        )}, Pledged: ${formatPct(researchReport.shareholding.pledged_percent)}`
+    const sh = researchReport?.filings_and_actions?.shareholding;
+    const shareholdingContext = sh
+      ? `Promoter: ${formatPct(sh.promoter_percent)}, FII: ${formatPct(
+          sh.fii_percent
+        )}, DII: ${formatPct(sh.dii_percent)}, Public: ${formatPct(
+          sh.public_percent
+        )}, Pledged: ${formatPct(sh.pledged_percent)}`
       : 'N/A';
 
+    const newsItems = researchReport?.news_and_catalysts || [];
     const newsContext =
-      researchReport?.news && researchReport.news.length > 0
-        ? researchReport.news
+      newsItems.length > 0
+        ? newsItems
             .slice(0, 4)
             .map((n) => `  * ${n.title || 'News'} (${n.source || 'Media'})`)
             .join('\n')
         : '  * N/A';
+
+    const actionsContext =
+      researchReport?.filings_and_actions?.recent_actions &&
+      researchReport.filings_and_actions.recent_actions.length > 0
+        ? researchReport.filings_and_actions.recent_actions
+            .slice(0, 4)
+            .map(
+              (a) =>
+                `  * ${a.action_type || 'Action'}${a.date ? ` (${a.date})` : ''}: ${
+                  a.description || ''
+                }`
+            )
+            .join('\n')
+        : '  * N/A';
+
+    const technicalsContext = researchReport?.technicals
+      ? `Trend: ${researchReport.technicals.momentum_trend || 'N/A'} | RSI(14): ${
+          researchReport.technicals.rsi_14 ?? 'N/A'
+        } | 1Y Return: ${formatSignedPct(researchReport.market_data?.return_1y_percent)}`
+      : 'N/A';
+
+    const executiveThesisContext = researchReport?.executive_synthesis
+      ? `Thesis: ${researchReport.executive_synthesis.investment_thesis || 'N/A'} | Outlook: ${
+          researchReport.executive_synthesis.outlook || 'N/A'
+        }`
+      : 'N/A';
 
     const marketDataContext = `
 AUDITED PUBLIC REGISTRY & LIVE SCRAPED MARKET DATA FOR ${companyOfficialName} (${resolvedSymbol}):
@@ -417,9 +323,10 @@ AUDITED PUBLIC REGISTRY & LIVE SCRAPED MARKET DATA FOR ${companyOfficialName} ($
 - Sector / Industry: ${firstValid(researchReport?.profile?.sector)} / ${firstValid(
       researchReport?.profile?.industry
     )}
-- Market Cap Category: ${firstValid(researchReport?.profile?.market_cap_category)}
+- Market Cap Category: ${derivedCapCategory}
 - Live Share Price: ${livePriceStr}
 - 52-Week Range: ${fiftyTwoWeekRange}
+- Technicals: ${technicalsContext}
 - Verified Market Cap: ${liveMarketCap}
 - Audited LTM Gross Revenue: ${liveRevenue} (YoY: ${liveRevGrowth})
 - Audited LTM Net Profit (PAT): ${livePat} (YoY: ${livePatGrowth})
@@ -427,6 +334,9 @@ AUDITED PUBLIC REGISTRY & LIVE SCRAPED MARKET DATA FOR ${companyOfficialName} ($
 - Stock P/E Ratio: ${livePe}
 - Price-to-Book (P/B): ${livePb}
 - EV/EBITDA: ${liveEvEbitda}
+- Valuation Assessment: ${researchReport?.valuation_assessment?.verdict || 'N/A'} (${
+      researchReport?.valuation_assessment?.summary || 'N/A'
+    })
 - ROCE: ${liveRoce}
 - ROE: ${liveRoe}
 - Debt to Equity: ${liveDebtToEquity}
@@ -435,12 +345,15 @@ AUDITED PUBLIC REGISTRY & LIVE SCRAPED MARKET DATA FOR ${companyOfficialName} ($
 - Dividend Yield: ${liveDivYield}
 - Operating Cash Flow (CFO): ${liveCfo} | Free Cash Flow (FCF): ${liveFcf}
 - Shareholding Pattern: ${shareholdingContext}
+- Executive Synthesis: ${executiveThesisContext}
 - Business Description: ${firstValid(
       researchReport?.profile?.description,
       auditedFundamentals?.aboutText
     )}
 - Live Screener Peers:
 ${peersContext}
+- Recent Corporate Actions:
+${actionsContext}
 - Recent News / Catalysts:
 ${newsContext}
 `;
@@ -454,6 +367,7 @@ CRITICAL ACCURACY & GROUND TRUTH RULES:
 3. In section1.revenueMix, percentage MUST be a realistic number between 1 and 100 representing that business segment's share of total company revenue. The sum of all revenueMix percentages should equal approximately 100. Provide 2 to 5 distinct operational segments.
 4. Keep all bullet points crisp, factual, institutional, and high-signal (under 25-30 words per bullet). No filler prose.
 5. Return ONLY a single, valid JSON object matching the exact structure below.
+6. NONEXISTENT COMPANY GUARD: If all live scraped metrics above are "N/A" AND "${companyQuery.trim()}" does not correspond to a real NSE or BSE listed company verified via Google Search, return {"error": "Could not verify listed NSE/BSE company"} instead of fabricating data.
 
 ${marketDataContext}
 
@@ -464,7 +378,7 @@ JSON OUTPUT STRUCTURE SCHEMA:
   "exchange": "${researchReport?.profile?.exchange || 'NSE/BSE'}",
   "sector": "${firstValid(researchReport?.profile?.sector)}",
   "industry": "${firstValid(researchReport?.profile?.industry)}",
-  "marketCapCategory": "${firstValid(researchReport?.profile?.market_cap_category)}",
+  "marketCapCategory": "${derivedCapCategory}",
   "currentPriceApprox": "${livePriceStr}",
   "currency": "INR",
   "lastUpdated": "${new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })}",
@@ -634,51 +548,80 @@ Return ONLY valid JSON.`;
     const userPrompt = `Perform an institutional fundamental equity analysis for the Indian listed company: "${companyQuery}".
 Ensure all qualitative insights reflect the latest annual reports, earnings calls, and verified business model data. Format all points crisply.`;
 
-    // Call Gemini with Google Search tool enabled
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-      config: {
-        tools: [{ googleSearch: {} }],
-        temperature: 0.1,
-      },
+    // Call Gemini with resilient retries and fallback model chain
+    const resilienceResult = await generateAnalysisWithResilience({
+      generateFn: (request) => ai.models.generateContent(request),
+      prompt: `${systemPrompt}\n\n${userPrompt}`,
     });
 
-    const responseText = response.text || '';
+    if (!resilienceResult.parsed) {
+      if (!hasScrapedData) {
+        return NextResponse.json(
+          {
+            error:
+              resilienceResult.notFoundError ||
+              `Could not find verified NSE/BSE market data for "${companyQuery.trim()}". Please check the company name or ticker symbol.`,
+          },
+          { status: 404 }
+        );
+      }
 
-    // Extract search grounding citations
-    const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    const webSearchQueries = response.candidates?.[0]?.groundingMetadata?.webSearchQueries || [];
+      console.warn(
+        '[API /api/analyze] Gemini unavailable after retries/fallback; serving deterministic synthesis from live scraped data.'
+      );
+      const synthesized = synthesizeFallbackCompanyAnalysis({
+        companyQuery,
+        companyOfficialName,
+        resolvedSymbol,
+        preferredYahooTicker,
+        researchReport,
+        auditedStats,
+        auditedFundamentals,
+      });
 
-    const extractedSources: { title: string; uri: string }[] = [];
-    if (Array.isArray(groundingChunks)) {
-      groundingChunks.forEach((chunk: any) => {
-        if (chunk.web?.uri && chunk.web?.title) {
-          extractedSources.push({
-            title: chunk.web.title,
-            uri: chunk.web.uri,
-          });
-        }
+      return NextResponse.json({
+        success: true,
+        data: synthesized,
+        sourcesCount: synthesized.sources?.length || 0,
       });
     }
 
-    // Parse JSON safely using jsonrepair and normalize schema to match CompanyAnalysis
-    const rawParsed = safeParseAnalysisJson(responseText);
+    const { parsed: rawParsed, extractedSources, webSearchQueries } = resilienceResult;
+
     const parsedData: CompanyAnalysis = normalizeCompanyAnalysis(rawParsed, {
       tickerSymbol: resolvedSymbol,
       companyName: companyOfficialName,
       currentPriceApprox: livePriceStr,
     });
 
+    if (
+      !hasScrapedData &&
+      isUnverifiedAnalysisPayload({
+        rawParsed,
+        parsedData,
+        extractedSources,
+        webSearchQueries,
+      })
+    ) {
+      return NextResponse.json(
+        { error: 'Could not verify listed NSE/BSE company' },
+        { status: 404 }
+      );
+    }
+
     // Reconcile and guarantee 100% verified ground truth with graceful N/A partial-data handling
     parsedData.tickerSymbol = resolvedSymbol;
     if (companyOfficialName && companyOfficialName !== 'N/A') {
       parsedData.companyName = companyOfficialName;
     }
-    if (researchReport?.profile?.exchange === 'NSE' || researchReport?.profile?.exchange === 'BSE' || researchReport?.profile?.exchange === 'NSE/BSE') {
+    if (
+      researchReport?.profile?.exchange === 'NSE' ||
+      researchReport?.profile?.exchange === 'BSE' ||
+      researchReport?.profile?.exchange === 'NSE/BSE'
+    ) {
       parsedData.exchange = researchReport.profile.exchange;
     } else if (auditedStats) {
-      parsedData.exchange = 'NSE/BSE';
+      parsedData.exchange = auditedStats.exchange;
     }
     if (researchReport?.profile?.sector && researchReport.profile.sector !== 'N/A') {
       parsedData.sector = researchReport.profile.sector;
@@ -686,9 +629,8 @@ Ensure all qualitative insights reflect the latest annual reports, earnings call
     if (researchReport?.profile?.industry && researchReport.profile.industry !== 'N/A') {
       parsedData.industry = researchReport.profile.industry;
     }
-    const capCat = researchReport?.profile?.market_cap_category;
-    if (capCat && capCat !== 'N/A') {
-      parsedData.marketCapCategory = capCat;
+    if (derivedCapCategory !== 'N/A') {
+      parsedData.marketCapCategory = derivedCapCategory;
     }
     parsedData.currentPriceApprox = firstValid(livePriceStr, parsedData.currentPriceApprox);
 
@@ -709,24 +651,60 @@ Ensure all qualitative insights reflect the latest annual reports, earnings call
     // Populate live Screener peers if Gemini returned placeholder or empty peers
     const hasPlaceholderPeers =
       !parsedData.section6.directPeersNSEBSE.length ||
-      parsedData.section6.directPeersNSEBSE.some((p) => p.peerTicker === 'PEER1' || p.peerTicker === 'PEER2');
-    if (hasPlaceholderPeers && researchReport?.valuation?.peers && researchReport.valuation.peers.length > 0) {
-      parsedData.section6.directPeersNSEBSE = researchReport.valuation.peers.slice(0, 5).map((p) => ({
-        peerName: p.peer_name || 'Listed Peer',
-        peerTicker: (p.peer_name || 'PEER').split(/\s+/)[0].toUpperCase().replace(/[^A-Z0-9]/g, '') || 'PEER',
-        marketPosition: `MCap: ${formatCr(p.market_cap_cr)} | CMP: ${p.cmp ? `₹${p.cmp}` : 'N/A'}`,
-        keyDifference: `P/E: ${p.pe ?? 'N/A'} | ROCE: ${formatPct(p.roce_percent)}`,
-      }));
+      parsedData.section6.directPeersNSEBSE.some(
+        (p) => p.peerTicker === 'PEER1' || p.peerTicker === 'PEER2'
+      );
+    if (
+      hasPlaceholderPeers &&
+      researchReport?.valuation_assessment?.peers &&
+      researchReport.valuation_assessment.peers.length > 0
+    ) {
+      parsedData.section6.directPeersNSEBSE = researchReport.valuation_assessment.peers
+        .slice(0, 5)
+        .map((p) => ({
+          peerName: p.peer_name || 'Listed Peer',
+          peerTicker:
+            (p.peer_name || 'PEER')
+              .split(/\s+/)[0]
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, '') || 'PEER',
+          marketPosition: `MCap: ${formatCr(p.market_cap_cr)} | CMP: ${
+            p.cmp ? `₹${p.cmp}` : 'N/A'
+          }`,
+          keyDifference: `P/E: ${p.pe ?? 'N/A'} | ROCE: ${formatPct(p.roce_percent)}`,
+        }));
     }
 
-    // Merge search grounding citations with live news/filings URLs
+    // Merge search grounding citations with live news/Screener/Yahoo URLs
     const seenUris = new Set(extractedSources.map((s) => s.uri));
-    for (const item of [...(researchReport?.news || []), ...(researchReport?.filings || [])]) {
+    for (const item of researchReport?.news_and_catalysts || []) {
       if (item.url && !seenUris.has(item.url)) {
         seenUris.add(item.url);
         extractedSources.push({
-          title: item.title || 'Market Filing / News',
+          title: item.title || 'Market News',
           uri: item.url,
+        });
+      }
+    }
+    if (auditedFundamentals?.slug) {
+      const screenerUri = `https://www.screener.in${auditedFundamentals.slug}`;
+      if (!seenUris.has(screenerUri)) {
+        seenUris.add(screenerUri);
+        extractedSources.push({
+          title: `Screener.in — ${companyOfficialName}`,
+          uri: screenerUri,
+        });
+      }
+    }
+    if (auditedStats && preferredYahooTicker) {
+      const yahooUri = `https://finance.yahoo.com/quote/${encodeURIComponent(
+        preferredYahooTicker
+      )}`;
+      if (!seenUris.has(yahooUri)) {
+        seenUris.add(yahooUri);
+        extractedSources.push({
+          title: `Yahoo Finance — ${preferredYahooTicker}`,
+          uri: yahooUri,
         });
       }
     }
@@ -737,7 +715,7 @@ Ensure all qualitative insights reflect the latest annual reports, earnings call
     return NextResponse.json({
       success: true,
       data: parsedData,
-      sourcesCount: extractedSources.length,
+      sourcesCount: parsedData.sources.length,
     });
   } catch (error: any) {
     console.error('Error analyzing Indian listed company:', error);

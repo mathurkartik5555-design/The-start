@@ -85,11 +85,14 @@ export function normalizeCompanyAnalysis(
   const exchange: CompanyAnalysis['exchange'] =
     exchangeRaw === 'NSE' || exchangeRaw === 'BSE' ? exchangeRaw : 'NSE/BSE';
 
-  const marketCapRaw = asString(src.marketCapCategory, 'Large Cap');
+  const marketCapRaw = asString(src.marketCapCategory, 'N/A');
   const marketCapCategory: CompanyAnalysis['marketCapCategory'] =
-    marketCapRaw === 'Mid Cap' || marketCapRaw === 'Small Cap' || marketCapRaw === 'Micro Cap'
+    marketCapRaw === 'Large Cap' ||
+    marketCapRaw === 'Mid Cap' ||
+    marketCapRaw === 'Small Cap' ||
+    marketCapRaw === 'Micro Cap'
       ? marketCapRaw
-      : 'Large Cap';
+      : 'N/A';
 
   const s1 = src.section1 && typeof src.section1 === 'object' ? src.section1 : {};
   const s2 = src.section2 && typeof src.section2 === 'object' ? src.section2 : {};
@@ -222,7 +225,7 @@ export function normalizeCompanyAnalysis(
     sector: asString(src.sector, 'Indian Equities'),
     industry: asString(src.industry, 'Diversified Operations'),
     marketCapCategory,
-    currentPriceApprox: asString(src.currentPriceApprox, defaults?.currentPriceApprox || 'Live'),
+    currentPriceApprox: asString(src.currentPriceApprox, defaults?.currentPriceApprox || 'N/A'),
     currency: asString(src.currency, 'INR'),
     lastUpdated: asString(
       src.lastUpdated,
@@ -253,18 +256,18 @@ export function normalizeCompanyAnalysis(
     section2: {
       title: asString(s2.title, '2. Financial Performance Overview & Financial Health'),
       keyMetrics: {
-        revenueLatest: asString(km.revenueLatest, '—'),
-        revenueGrowthYoY: asString(km.revenueGrowthYoY, '—'),
-        ebitdaMargin: asString(km.ebitdaMargin, '—'),
-        netProfitPAT: asString(km.netProfitPAT, '—'),
-        patGrowthYoY: asString(km.patGrowthYoY, '—'),
-        roce: asString(km.roce, '—'),
-        roe: asString(km.roe, '—'),
-        debtToEquity: asString(km.debtToEquity, '—'),
-        peRatio: asString(km.peRatio, '—'),
-        pbRatio: asString(km.pbRatio, '—'),
+        revenueLatest: asString(km.revenueLatest, 'N/A'),
+        revenueGrowthYoY: asString(km.revenueGrowthYoY, 'N/A'),
+        ebitdaMargin: asString(km.ebitdaMargin, 'N/A'),
+        netProfitPAT: asString(km.netProfitPAT, 'N/A'),
+        patGrowthYoY: asString(km.patGrowthYoY, 'N/A'),
+        roce: asString(km.roce, 'N/A'),
+        roe: asString(km.roe, 'N/A'),
+        debtToEquity: asString(km.debtToEquity, 'N/A'),
+        peRatio: asString(km.peRatio, 'N/A'),
+        pbRatio: asString(km.pbRatio, 'N/A'),
         ...(asString(km.evEbitda) ? { evEbitda: asString(km.evEbitda) } : {}),
-        dividendYield: asString(km.dividendYield, '—'),
+        dividendYield: asString(km.dividendYield, 'N/A'),
       },
       ...(s2.detailedStatement && typeof s2.detailedStatement === 'object'
         ? { detailedStatement: s2.detailedStatement }

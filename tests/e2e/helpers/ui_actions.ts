@@ -74,18 +74,11 @@ export async function submitQueryAndWaitForDossier(
 }
 
 export async function openCommandPaletteViaShortcut(page: BrowserPageHandle): Promise<void> {
+  // Focus document body first so headless window captures Ctrl+K reliably
+  await page.evaluate('document.body?.focus?.()');
   // Ctrl+K (modifiers = 2 for Ctrl in CDP)
   await page.pressKey('k', 2);
-  const opened = await page
-    .waitForSelector('input[placeholder*="Search NSE/BSE"]', 3_000)
-    .then(() => true)
-    .catch(() => false);
-
-  if (!opened) {
-    // Fallback to navbar button click if headless window focus ignored shortcut
-    await page.click('#nav-search-palette-btn');
-    await page.waitForSelector('input[placeholder*="Search NSE/BSE"]', 5_000);
-  }
+  await page.waitForSelector('input[placeholder*="Search NSE/BSE"]', 5_000);
 }
 
 export async function openComparisonModalViaPalette(page: BrowserPageHandle): Promise<void> {

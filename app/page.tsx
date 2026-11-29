@@ -210,7 +210,6 @@ export default function HomePage() {
         currentCompanyTicker={analysis?.tickerSymbol}
         onExportReport={handleExportPdf}
         isExporting={isExportingPdf}
-        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
       {/* 2. Fixed Editorial Terminal Header Strip (When Stock is Loaded) */}

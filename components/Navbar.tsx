@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { User, auth, googleProvider, signInWithPopup, signOut, onAuthStateChanged } from '@/lib/firebase';
 import { 
   Bookmark, 
-  Search, 
   Share2, 
   LogOut, 
   LogIn, 
@@ -18,7 +17,6 @@ export interface NavbarProps {
   currentCompanyTicker?: string;
   onExportReport?: () => void;
   isExporting?: boolean;
-  onOpenCommandPalette?: () => void;
 }
 
 export default function Navbar({
@@ -27,7 +25,6 @@ export default function Navbar({
   currentCompanyTicker,
   onExportReport,
   isExporting = false,
-  onOpenCommandPalette,
 }: NavbarProps) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(false);
@@ -91,24 +88,6 @@ export default function Navbar({
             </span>
           </div>
         </div>
-
-        {/* Center: Command Palette Trigger Button */}
-        {onOpenCommandPalette && (
-          <button
-            id="nav-search-palette-btn"
-            onClick={onOpenCommandPalette}
-            className="hidden md:flex items-center justify-between gap-2 px-3 py-1.5 flex-1 min-w-[175px] max-w-[248px] xl:max-w-[288px] rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/10 hover:border-white/20 text-xs text-zinc-400 hover:text-zinc-200 transition-all cursor-pointer font-sans backdrop-blur-xl shadow-sm"
-            title="Search Equities or Trigger Actions (⌘K)"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Search className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="truncate whitespace-nowrap">Search equities, actions...</span>
-            </div>
-            <kbd className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/10 text-[10px] font-mono text-zinc-400 shrink-0 whitespace-nowrap">
-              ⌘K
-            </kbd>
-          </button>
-        )}
 
         {/* Right Nav Actions & Shortcut Badges */}
         <div className="flex items-center gap-1.5 shrink-0">

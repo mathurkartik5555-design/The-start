@@ -41,8 +41,7 @@ export default function LandingHero({ onSearch, isLoading }: LandingHeroProps) {
             Financialist
           </h1>
           <p className="text-sm sm:text-base md:text-lg text-zinc-400 max-w-2xl mx-auto font-sans font-normal leading-relaxed">
-            Institutional-grade equity research terminal for Indian capital markets. 
-            Audited segment breakdowns, Piotroski health scores & forensic red flag detection.
+            Institutional-grade equity research terminal for Indian capital markets.
           </p>
         </div>
 

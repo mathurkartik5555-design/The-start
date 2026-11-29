@@ -4,7 +4,7 @@ export interface CompanyAnalysis {
   exchange: 'NSE' | 'BSE' | 'NSE/BSE';
   sector: string;
   industry: string;
-  marketCapCategory: 'Large Cap' | 'Mid Cap' | 'Small Cap' | 'Micro Cap';
+  marketCapCategory: 'Large Cap' | 'Mid Cap' | 'Small Cap' | 'Micro Cap' | 'N/A';
   currentPriceApprox?: string;
   currency: string;
   lastUpdated: string;
