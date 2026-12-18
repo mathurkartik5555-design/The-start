@@ -206,6 +206,21 @@ class CdpPage implements BrowserPageHandle {
       record.statusText = typeof resp.statusText === 'string' ? resp.statusText : undefined;
       this.networkMap.set(reqId, record);
     });
+
+    this.conn.on('Network.loadingFailed', (params) => {
+      const reqId = String(params.requestId ?? '');
+      if (!reqId) return;
+      const existing = this.networkMap.get(reqId) ?? {
+        requestId: reqId,
+        url: '',
+        method: 'GET',
+        resourceType: String(params.type ?? 'Other'),
+      };
+      existing.failed = true;
+      existing.canceled = Boolean(params.canceled);
+      existing.errorText = String(params.errorText ?? 'net::ERR_FAILED');
+      this.networkMap.set(reqId, existing);
+    });
   }
 
   async init(): Promise<void> {
@@ -420,7 +435,12 @@ class CdpPage implements BrowserPageHandle {
     throw new Error(`Timed out after ${timeoutMs}ms waiting for network response matching '${urlSubstring}'`);
   }
 
+  async bringToFront(): Promise<void> {
+    await this.conn.call('Page.bringToFront').catch(() => {});
+  }
+
   async grantClipboardPermissions(): Promise<void> {
+    await this.bringToFront();
     try {
       await this.browserConn.call('Browser.grantPermissions', {
         permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
@@ -428,6 +448,32 @@ class CdpPage implements BrowserPageHandle {
     } catch {
       // Fallback if unsupported in browser build
     }
+  }
+
+  async captureScreenshot(filePath: string, fullPage: boolean = false): Promise<string> {
+    const absPath = path.resolve(filePath);
+    fs.mkdirSync(path.dirname(absPath), { recursive: true });
+    const params: Record<string, unknown> = {
+      format: 'png',
+      fromSurface: true,
+    };
+    if (fullPage) {
+      params.captureBeyondViewport = true;
+    }
+    const res = await this.conn.call('Page.captureScreenshot', params, 30_000);
+    const b64 = typeof res.data === 'string' ? res.data : '';
+    if (!b64) {
+      throw new Error(`Page.captureScreenshot returned empty data for ${absPath}`);
+    }
+    fs.writeFileSync(absPath, Buffer.from(b64, 'base64'));
+    return absPath;
+  }
+
+  async setEmulatedMedia(features: Array<{ name: string; value: string }> = []): Promise<void> {
+    await this.conn.call('Emulation.setEmulatedMedia', {
+      media: '',
+      features,
+    });
   }
 
   async close(): Promise<void> {

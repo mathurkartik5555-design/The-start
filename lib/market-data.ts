@@ -1,4 +1,5 @@
 import { POPULAR_INDIAN_STOCKS } from './stock-database';
+import { resolveEquityFromCatalog } from './equity-catalog';
 
 /**
  * Live Indian Market Data resolver and fetcher.
@@ -114,6 +115,20 @@ export async function resolveIndianTicker(query: string): Promise<string> {
     return directMap[upperQuery];
   }
 
+  // Resolve 6-digit BSE numeric scrip codes directly via universal equity catalog
+  if (/^\d{6}$/.test(upperQuery)) {
+    try {
+      const catalogMatch = await resolveEquityFromCatalog(upperQuery);
+      if (catalogMatch) {
+        if (catalogMatch.bseScripId) return `${catalogMatch.bseScripId}.BO`;
+        if (catalogMatch.bseScripCode) return `${catalogMatch.bseScripCode}.BO`;
+        if (catalogMatch.nseSymbol) return `${catalogMatch.nseSymbol}.NS`;
+      }
+    } catch {
+      // Fall through to Yahoo lookup
+    }
+  }
+
   // Extract parenthesized symbol e.g. "Reliance Industries Ltd (RELIANCE)" or "Kaynes Technology (KAYNES)"
   const parenMatch = primaryQuery.match(/\(([A-Za-z0-9&.-]+)\)\s*$/);
   const parenInner = parenMatch?.[1]?.toUpperCase();
@@ -167,6 +182,18 @@ export async function resolveIndianTicker(query: string): Promise<string> {
     }
   }
   const searchTerm = parenInner || uniqueTokens.join(' ') || primaryQuery;
+
+  // Check universal NSE/BSE catalog before falling back to Yahoo Finance search
+  try {
+    const catalogMatch = await resolveEquityFromCatalog(searchTerm);
+    if (catalogMatch) {
+      if (catalogMatch.nseSymbol) return `${catalogMatch.nseSymbol}.NS`;
+      if (catalogMatch.bseScripId) return `${catalogMatch.bseScripId}.BO`;
+      if (catalogMatch.bseScripCode) return `${catalogMatch.bseScripCode}.BO`;
+    }
+  } catch {
+    // Fall through to Yahoo Finance search
+  }
 
   // Search Yahoo Finance for the best NSE/BSE match
   try {

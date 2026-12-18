@@ -782,17 +782,25 @@ export const tier1Tests: E2ETestCase[] = [
     feature: 'F6',
     requirement: 'R3',
     channel: 'http',
-    description: 'POST /api/analyze for CUPID returns live small/micro-cap dossier with ₹ price',
+    description: 'POST /api/analyze for CUPID and ANDHRAPET returns live dossiers with ₹ price and valid cap tiers',
     requiresBrowser: false,
     async run(ctx) {
       const data = await getOrAnalyze(ctx, 'CUPID');
       assert.equal(String(data.tickerSymbol).toUpperCase(), 'CUPID');
       assert.match(String(data.companyName), /cupid/i);
       assert.ok(
-        data.marketCapCategory === 'Small Cap' || data.marketCapCategory === 'Micro Cap',
-        `Expected Small/Micro Cap for CUPID, got '${String(data.marketCapCategory)}'`
+        ['Large Cap', 'Mid Cap', 'Small Cap', 'Micro Cap'].includes(String(data.marketCapCategory)),
+        `Expected valid marketCapCategory for CUPID, got '${String(data.marketCapCategory)}'`
       );
       assert.match(String(data.currentPriceApprox || ''), /₹\s*[0-9]/);
+
+      const andhra = await getOrAnalyze(ctx, 'ANDHRAPET');
+      assert.equal(String(andhra.tickerSymbol).toUpperCase(), 'ANDHRAPET');
+      assert.ok(
+        andhra.marketCapCategory === 'Small Cap' || andhra.marketCapCategory === 'Micro Cap',
+        `Expected Small/Micro Cap for ANDHRAPET, got '${String(andhra.marketCapCategory)}'`
+      );
+      assert.match(String(andhra.currentPriceApprox || ''), /₹\s*[0-9]/);
     },
   },
   {
@@ -1295,6 +1303,7 @@ export const tier1Tests: E2ETestCase[] = [
         await page.navigate(ctx.config.baseUrl, 1200);
         await submitQueryAndWaitForDossier(page, 'CUPID', ctx.config.timeoutMs);
         await page.click('button[title="Copy Markdown Report"]');
+        await page.bringToFront?.();
         const clipText = await page.evaluate<string>('navigator.clipboard.readText()');
         assertNonEmptyString(clipText, 'Clipboard Markdown');
         assert.ok(clipText.includes('CUPID'), 'Clipboard Markdown missing CUPID');

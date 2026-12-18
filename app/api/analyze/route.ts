@@ -11,6 +11,7 @@ import {
   fetchAuditedMarketData,
   fetchAuditedFundamentals,
 } from '@/lib/market-data';
+import { fetchIndiaMacroData } from '@/lib/macro-data';
 import {
   PythonResearchReport,
   formatCr,
@@ -22,6 +23,8 @@ import {
   generateAnalysisWithResilience,
   isUnverifiedAnalysisPayload,
   synthesizeFallbackCompanyAnalysis,
+  buildDetailedStatementFromReport,
+  attachMarketSnapshotFields,
 } from '@/lib/analyze-resilience';
 
 async function runLiveResearchPipeline(
@@ -87,83 +90,69 @@ async function runLiveResearchPipeline(
   }
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    const { companyQuery } = await req.json();
+interface AnalysisSynthesisParams {
+  apiKey: string | undefined;
+  companyQuery: string;
+  companyOfficialName: string;
+  resolvedSymbol: string;
+  preferredYahooTicker: string;
+  derivedCapCategory: CompanyAnalysis['marketCapCategory'];
+  researchReport: PythonResearchReport | null;
+  auditedStats: Awaited<ReturnType<typeof fetchAuditedMarketData>>;
+  auditedFundamentals: Awaited<ReturnType<typeof fetchAuditedFundamentals>>;
+  macroSnapshot: Awaited<ReturnType<typeof fetchIndiaMacroData>>;
+}
 
-    if (!companyQuery || typeof companyQuery !== 'string' || !companyQuery.trim()) {
-      return NextResponse.json(
-        { error: 'Company name or ticker symbol is required' },
-        { status: 400 }
-      );
-    }
+interface AnalysisSynthesisResult {
+  status: number;
+  error?: string;
+  data?: CompanyAnalysis;
+  sourcesCount?: number;
+}
 
-    // 1. Run live scraping pipeline (backend/services/research) in parallel with JS market-data resolver
-    const [resolvedTicker, researchReport] = await Promise.all([
-      resolveIndianTicker(companyQuery),
-      runLiveResearchPipeline(companyQuery, 25000),
-    ]);
+async function buildAndRunGeminiAnalysis(
+  params: AnalysisSynthesisParams
+): Promise<AnalysisSynthesisResult> {
+  const {
+    apiKey,
+    companyQuery,
+    companyOfficialName,
+    resolvedSymbol,
+    preferredYahooTicker,
+    derivedCapCategory,
+    researchReport,
+    auditedStats,
+    auditedFundamentals,
+    macroSnapshot,
+  } = params;
 
-    const preferredYahooTicker =
-      researchReport?.profile?.nse_ticker ||
-      researchReport?.profile?.bse_ticker ||
-      resolvedTicker;
-    const resolvedSymbolGuess = sanitizeTickerSymbol(
-      researchReport?.profile?.symbol || preferredYahooTicker.replace(/\.(NS|BO)$/, '')
-    );
+  const hasScrapedData = Boolean(researchReport || auditedStats || auditedFundamentals);
 
-    const [auditedStats, primaryFundamentals] = await Promise.all([
-      fetchAuditedMarketData(preferredYahooTicker),
-      fetchAuditedFundamentals(resolvedSymbolGuess || companyQuery),
-    ]);
-    const auditedFundamentals =
-      primaryFundamentals ||
-      (resolvedSymbolGuess && resolvedSymbolGuess !== companyQuery.trim().toUpperCase()
-        ? await fetchAuditedFundamentals(companyQuery)
-        : null);
+  if (!apiKey && !hasScrapedData) {
+    return {
+      status: 404,
+      error: `Could not find verified NSE/BSE market data for "${companyQuery.trim()}" and GEMINI_API_KEY is not configured.`,
+    };
+  }
 
-    const hasScrapedData = Boolean(researchReport || auditedStats || auditedFundamentals);
+  if (!apiKey && hasScrapedData) {
+    const synthesized = synthesizeFallbackCompanyAnalysis({
+      companyQuery,
+      companyOfficialName,
+      resolvedSymbol,
+      preferredYahooTicker,
+      researchReport,
+      auditedStats,
+      auditedFundamentals,
+    });
+    return {
+      status: 200,
+      data: synthesized,
+      sourcesCount: synthesized.sources?.length || 0,
+    };
+  }
 
-    if (!apiKey && !hasScrapedData) {
-      return NextResponse.json(
-        {
-          error: `Could not find verified NSE/BSE market data for "${companyQuery.trim()}" and GEMINI_API_KEY is not configured.`,
-        },
-        { status: 404 }
-      );
-    }
-
-    const companyOfficialName = firstValid(
-      researchReport?.profile?.company_name,
-      auditedStats?.name,
-      auditedFundamentals?.companyName,
-      companyQuery.trim()
-    );
-    const resolvedSymbol = sanitizeTickerSymbol(
-      researchReport?.profile?.symbol || auditedStats?.symbol || resolvedSymbolGuess,
-      resolvedSymbolGuess
-    );
-    const derivedCapCategory = deriveMarketCapCategory(researchReport, auditedFundamentals);
-
-    if (!apiKey && hasScrapedData) {
-      const synthesized = synthesizeFallbackCompanyAnalysis({
-        companyQuery,
-        companyOfficialName,
-        resolvedSymbol,
-        preferredYahooTicker,
-        researchReport,
-        auditedStats,
-        auditedFundamentals,
-      });
-      return NextResponse.json({
-        success: true,
-        data: synthesized,
-        sourcesCount: synthesized.sources?.length || 0,
-      });
-    }
-
-    const ai = new GoogleGenAI({ apiKey: apiKey! });
+  const ai = new GoogleGenAI({ apiKey: apiKey! });
 
     const pyPrice = researchReport?.market_data?.current_price;
     const livePriceStr = auditedStats
@@ -546,7 +535,8 @@ JSON OUTPUT STRUCTURE SCHEMA:
 Return ONLY valid JSON.`;
 
     const userPrompt = `Perform an institutional fundamental equity analysis for the Indian listed company: "${companyQuery}".
-Ensure all qualitative insights reflect the latest annual reports, earnings calls, and verified business model data. Format all points crisply.`;
+${macroSnapshot.summaryText}
+Ensure all qualitative insights reflect the latest annual reports, earnings calls, live macro climate, and verified business model data. Format all points crisply.`;
 
     // Call Gemini with resilient retries and fallback model chain
     const resilienceResult = await generateAnalysisWithResilience({
@@ -556,14 +546,12 @@ Ensure all qualitative insights reflect the latest annual reports, earnings call
 
     if (!resilienceResult.parsed) {
       if (!hasScrapedData) {
-        return NextResponse.json(
-          {
-            error:
-              resilienceResult.notFoundError ||
-              `Could not find verified NSE/BSE market data for "${companyQuery.trim()}". Please check the company name or ticker symbol.`,
-          },
-          { status: 404 }
-        );
+        return {
+          status: 404,
+          error:
+            resilienceResult.notFoundError ||
+            `Could not find verified NSE/BSE market data for "${companyQuery.trim()}". Please check the company name or ticker symbol.`,
+        };
       }
 
       console.warn(
@@ -579,11 +567,11 @@ Ensure all qualitative insights reflect the latest annual reports, earnings call
         auditedFundamentals,
       });
 
-      return NextResponse.json({
-        success: true,
+      return {
+        status: 200,
         data: synthesized,
         sourcesCount: synthesized.sources?.length || 0,
-      });
+      };
     }
 
     const { parsed: rawParsed, extractedSources, webSearchQueries } = resilienceResult;
@@ -603,10 +591,10 @@ Ensure all qualitative insights reflect the latest annual reports, earnings call
         webSearchQueries,
       })
     ) {
-      return NextResponse.json(
-        { error: 'Could not verify listed NSE/BSE company' },
-        { status: 404 }
-      );
+      return {
+        status: 404,
+        error: 'Could not verify listed NSE/BSE company',
+      };
     }
 
     // Reconcile and guarantee 100% verified ground truth with graceful N/A partial-data handling
@@ -712,10 +700,246 @@ Ensure all qualitative insights reflect the latest annual reports, earnings call
     parsedData.sources = extractedSources.slice(0, 12);
     parsedData.searchQueriesUsed = webSearchQueries;
 
-    return NextResponse.json({
-      success: true,
+    if (!parsedData.section2.detailedStatement) {
+      const builtStatement = buildDetailedStatementFromReport(researchReport);
+      if (builtStatement) {
+        parsedData.section2.detailedStatement = builtStatement;
+      }
+    }
+    attachMarketSnapshotFields(parsedData, auditedStats, researchReport);
+
+    return {
+      status: 200,
       data: parsedData,
       sourcesCount: parsedData.sources.length,
+    };
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    let body: any = null;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: 'Invalid JSON request body' },
+        { status: 400 }
+      );
+    }
+    const { companyQuery, stream: bodyStream } = body ?? {};
+    const streamParam = req.nextUrl.searchParams.get('stream');
+    const isStream =
+      streamParam === '1' || streamParam === 'true' || bodyStream === true;
+
+    if (!companyQuery || typeof companyQuery !== 'string' || !companyQuery.trim()) {
+      return NextResponse.json(
+        { error: 'Company name or ticker symbol is required' },
+        { status: 400 }
+      );
+    }
+
+    if (!isStream) {
+      // 1. Run live scraping pipeline (backend/services/research) in parallel with JS market-data resolver
+      const [resolvedTicker, researchReport] = await Promise.all([
+        resolveIndianTicker(companyQuery),
+        runLiveResearchPipeline(companyQuery, 25000),
+      ]);
+
+      const preferredYahooTicker =
+        researchReport?.profile?.nse_ticker ||
+        researchReport?.profile?.bse_ticker ||
+        resolvedTicker;
+      const resolvedSymbolGuess = sanitizeTickerSymbol(
+        researchReport?.profile?.symbol || preferredYahooTicker.replace(/\.(NS|BO)$/, '')
+      );
+
+      const [auditedStats, primaryFundamentals, macroSnapshot] = await Promise.all([
+        fetchAuditedMarketData(preferredYahooTicker),
+        fetchAuditedFundamentals(resolvedSymbolGuess || companyQuery),
+        fetchIndiaMacroData(4500),
+      ]);
+      const auditedFundamentals =
+        primaryFundamentals ||
+        (resolvedSymbolGuess && resolvedSymbolGuess !== companyQuery.trim().toUpperCase()
+          ? await fetchAuditedFundamentals(companyQuery)
+          : null);
+
+      const companyOfficialName = firstValid(
+        researchReport?.profile?.company_name,
+        auditedStats?.name,
+        auditedFundamentals?.companyName,
+        companyQuery.trim()
+      );
+      const resolvedSymbol = sanitizeTickerSymbol(
+        researchReport?.profile?.symbol || auditedStats?.symbol || resolvedSymbolGuess,
+        resolvedSymbolGuess
+      );
+      const derivedCapCategory = deriveMarketCapCategory(researchReport, auditedFundamentals);
+
+      const result = await buildAndRunGeminiAnalysis({
+        apiKey,
+        companyQuery,
+        companyOfficialName,
+        resolvedSymbol,
+        preferredYahooTicker,
+        derivedCapCategory,
+        researchReport,
+        auditedStats,
+        auditedFundamentals,
+        macroSnapshot,
+      });
+
+      if (result.error || !result.data) {
+        return NextResponse.json(
+          { error: result.error || 'Failed to analyze company' },
+          { status: result.status }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        data: result.data,
+        sourcesCount: result.sourcesCount ?? result.data.sources?.length ?? 0,
+      });
+    }
+
+    // Two-stage progressive NDJSON streaming
+    const encoder = new TextEncoder();
+    const readable = new ReadableStream({
+      async start(controller) {
+        const emit = (payload: unknown) => {
+          controller.enqueue(encoder.encode(JSON.stringify(payload) + '\n'));
+        };
+
+        try {
+          // Kick off slower Python research pipeline in background while fast JS data loads
+          const researchPromise = runLiveResearchPipeline(companyQuery, 25000);
+          const resolvedTicker = await resolveIndianTicker(companyQuery);
+          const preliminarySymbolGuess = sanitizeTickerSymbol(
+            resolvedTicker.replace(/\.(NS|BO)$/, '')
+          );
+
+          const [initialAuditedStats, primaryFundamentals, macroSnapshot] = await Promise.all([
+            fetchAuditedMarketData(resolvedTicker),
+            fetchAuditedFundamentals(preliminarySymbolGuess || companyQuery),
+            fetchIndiaMacroData(4500),
+          ]);
+          const initialAuditedFundamentals =
+            primaryFundamentals ||
+            (preliminarySymbolGuess &&
+            preliminarySymbolGuess !== companyQuery.trim().toUpperCase()
+              ? await fetchAuditedFundamentals(companyQuery)
+              : null);
+
+          if (initialAuditedStats || initialAuditedFundamentals) {
+            const prelimOfficialName = firstValid(
+              initialAuditedStats?.name,
+              initialAuditedFundamentals?.companyName,
+              companyQuery.trim()
+            );
+            const prelimSymbol = sanitizeTickerSymbol(
+              initialAuditedStats?.symbol || preliminarySymbolGuess,
+              preliminarySymbolGuess
+            );
+            const preliminaryData = synthesizeFallbackCompanyAnalysis({
+              companyQuery,
+              companyOfficialName: prelimOfficialName,
+              resolvedSymbol: prelimSymbol,
+              preferredYahooTicker: resolvedTicker,
+              researchReport: null,
+              auditedStats: initialAuditedStats,
+              auditedFundamentals: initialAuditedFundamentals,
+            });
+            if (macroSnapshot?.summaryText && preliminaryData.section7) {
+              const baseMacro =
+                preliminaryData.section7.sectorCorrelationAndExternalDependencies;
+              preliminaryData.section7.sectorCorrelationAndExternalDependencies =
+                baseMacro && baseMacro !== 'N/A'
+                  ? `${baseMacro} ${macroSnapshot.summaryText}`
+                  : macroSnapshot.summaryText;
+            }
+            emit({ stage: 'preliminary', data: preliminaryData });
+          }
+
+          // Stage 2: Wait for research pipeline and run Gemini synthesis
+          const researchReport = await researchPromise;
+          const preferredYahooTicker =
+            researchReport?.profile?.nse_ticker ||
+            researchReport?.profile?.bse_ticker ||
+            resolvedTicker;
+          const resolvedSymbolGuess = sanitizeTickerSymbol(
+            researchReport?.profile?.symbol || preferredYahooTicker.replace(/\.(NS|BO)$/, '')
+          );
+
+          const [auditedStats, refreshedFundamentals] = await Promise.all([
+            preferredYahooTicker !== resolvedTicker
+              ? fetchAuditedMarketData(preferredYahooTicker)
+              : Promise.resolve(initialAuditedStats),
+            !initialAuditedFundamentals &&
+            resolvedSymbolGuess &&
+            resolvedSymbolGuess !== preliminarySymbolGuess
+              ? fetchAuditedFundamentals(resolvedSymbolGuess)
+              : Promise.resolve(initialAuditedFundamentals),
+          ]);
+
+          const companyOfficialName = firstValid(
+            researchReport?.profile?.company_name,
+            auditedStats?.name,
+            refreshedFundamentals?.companyName,
+            companyQuery.trim()
+          );
+          const resolvedSymbol = sanitizeTickerSymbol(
+            researchReport?.profile?.symbol || auditedStats?.symbol || resolvedSymbolGuess,
+            resolvedSymbolGuess
+          );
+          const derivedCapCategory = deriveMarketCapCategory(
+            researchReport,
+            refreshedFundamentals
+          );
+
+          const result = await buildAndRunGeminiAnalysis({
+            apiKey,
+            companyQuery,
+            companyOfficialName,
+            resolvedSymbol,
+            preferredYahooTicker,
+            derivedCapCategory,
+            researchReport,
+            auditedStats,
+            auditedFundamentals: refreshedFundamentals,
+            macroSnapshot,
+          });
+
+          if (result.error || !result.data) {
+            emit({
+              stage: 'error',
+              error: result.error || 'Failed to analyze company',
+            });
+          } else {
+            emit({ stage: 'complete', data: result.data });
+          }
+        } catch (err: any) {
+          console.error('Streaming error analyzing Indian listed company:', err);
+          emit({
+            stage: 'error',
+            error:
+              err?.message ||
+              'Failed to analyze company. Please try again with a valid NSE/BSE company name.',
+          });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(readable, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+      },
     });
   } catch (error: any) {
     console.error('Error analyzing Indian listed company:', error);

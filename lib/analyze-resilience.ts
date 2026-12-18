@@ -934,6 +934,164 @@ function truncateWords(text: string, maxWords: number): string {
   return `${words.slice(0, maxWords - 1).join(' ').replace(/[.,;:]+$/, '')}.`;
 }
 
+function computeSeriesYoY(
+  nums: Array<number | null>,
+  fallbackPct?: number | null
+): string {
+  if (typeof fallbackPct === 'number' && Number.isFinite(fallbackPct)) {
+    return formatSignedPct(fallbackPct);
+  }
+  const len = nums.length;
+  if (len >= 2) {
+    const curr = nums[len - 1];
+    const prev = nums[len - 2];
+    if (curr !== null && prev !== null && prev !== 0) {
+      return formatSignedPct(((curr - prev) / Math.abs(prev)) * 100);
+    }
+  }
+  return 'N/A';
+}
+
+export function buildDetailedStatementFromReport(
+  researchReport: PythonResearchReport | null
+): CompanyAnalysis['section2']['detailedStatement'] | undefined {
+  const fin = researchReport?.financial_statements;
+  const series = Array.isArray(fin?.annual_series)
+    ? fin!.annual_series!.filter((row) => row && typeof row === 'object' && row.year)
+    : [];
+  if (series.length < 2) return undefined;
+
+  const recent = series.slice(-5);
+  const periods = recent.map((r, i) => (r.year && r.year.trim()) || `Period ${i + 1}`);
+  const len = periods.length;
+
+  const revNums = recent.map((r) =>
+    typeof r.sales_cr === 'number' && Number.isFinite(r.sales_cr) ? r.sales_cr : null
+  );
+  const ebitdaNums = recent.map((r) => {
+    if (
+      typeof r.sales_cr === 'number' &&
+      Number.isFinite(r.sales_cr) &&
+      typeof r.opm_percent === 'number' &&
+      Number.isFinite(r.opm_percent)
+    ) {
+      return (r.sales_cr * r.opm_percent) / 100;
+    }
+    return null;
+  });
+  const patNums = recent.map((r) =>
+    typeof r.net_profit_cr === 'number' && Number.isFinite(r.net_profit_cr) ? r.net_profit_cr : null
+  );
+  const epsNums = recent.map((r) =>
+    typeof r.eps === 'number' && Number.isFinite(r.eps) ? r.eps : null
+  );
+
+  const latestOpm = recent[len - 1]?.opm_percent ?? fin?.opm_percent ?? null;
+  const latestRev = revNums[len - 1];
+  const latestPat = patNums[len - 1];
+  const patMarginPct =
+    latestRev !== null && latestRev !== 0 && latestPat !== null
+      ? (latestPat / latestRev) * 100
+      : null;
+
+  const padLatestOnly = (val: number | null | undefined): string[] | undefined => {
+    if (typeof val !== 'number' || !Number.isFinite(val)) return undefined;
+    const arr = Array.from({ length: len }, () => 'N/A');
+    arr[len - 1] = formatCr(val);
+    return arr;
+  };
+
+  const cfoValues = padLatestOnly(fin?.cfo_latest_cr);
+  const capexValues = padLatestOnly(fin?.capex_latest_cr);
+  const fcffValues = padLatestOnly(fin?.free_cash_flow_cr);
+
+  const cfoConv =
+    typeof fin?.cfo_latest_cr === 'number' &&
+    typeof fin?.pat_latest_cr === 'number' &&
+    fin.pat_latest_cr > 0
+      ? `${((fin.cfo_latest_cr / fin.pat_latest_cr) * 100).toFixed(0)}% Cash Conv.`
+      : undefined;
+  const fcfMargin =
+    typeof fin?.free_cash_flow_cr === 'number' &&
+    typeof fin?.revenue_latest_cr === 'number' &&
+    fin.revenue_latest_cr > 0
+      ? `${((fin.free_cash_flow_cr / fin.revenue_latest_cr) * 100).toFixed(1)}% FCF Margin`
+      : undefined;
+
+  return {
+    periods,
+    revenue: {
+      line: 'Gross Revenue from Operations',
+      values: revNums.map((v) => formatCr(v)),
+      yoyGrowth: computeSeriesYoY(revNums, fin?.revenue_growth_yoy_percent),
+      pctOfRev: '100.0%',
+    },
+    ebitda: {
+      line: 'Operating EBITDA',
+      values: ebitdaNums.map((v) => formatCr(v)),
+      margin: formatPct(latestOpm),
+      yoyGrowth: computeSeriesYoY(ebitdaNums),
+    },
+    pat: {
+      line: 'Net Profit (PAT)',
+      values: patNums.map((v) => formatCr(v)),
+      margin: formatPct(patMarginPct),
+      yoyGrowth: computeSeriesYoY(patNums, fin?.pat_growth_yoy_percent),
+    },
+    eps: {
+      line: 'Diluted EPS',
+      values: epsNums.map((v) => (v !== null ? `₹${v.toFixed(2)}` : 'N/A')),
+      yoyGrowth: computeSeriesYoY(epsNums),
+    },
+    ...(cfoValues
+      ? {
+          cfo: {
+            line: 'Cash Flow from Operations (CFO)',
+            values: cfoValues,
+            ...(cfoConv ? { cashConversionRate: cfoConv } : {}),
+          },
+        }
+      : {}),
+    ...(capexValues
+      ? {
+          capex: {
+            line: 'Capital Expenditure (Capex)',
+            values: capexValues,
+          },
+        }
+      : {}),
+    ...(fcffValues
+      ? {
+          fcff: {
+            line: 'Free Cash Flow to Firm (FCFF)',
+            values: fcffValues,
+            ...(fcfMargin ? { margin: fcfMargin } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+export function attachMarketSnapshotFields(
+  target: CompanyAnalysis,
+  auditedStats: AuditedMarketStats | null,
+  researchReport: PythonResearchReport | null
+): void {
+  const low = auditedStats?.fiftyTwoWeekLow ?? researchReport?.market_data?.fifty_two_week_low;
+  const high = auditedStats?.fiftyTwoWeekHigh ?? researchReport?.market_data?.fifty_two_week_high;
+  const chg = auditedStats?.changePercent ?? researchReport?.market_data?.change_percent;
+
+  if (typeof low === 'number' && Number.isFinite(low) && low > 0) {
+    target.fiftyTwoWeekLow = low;
+  }
+  if (typeof high === 'number' && Number.isFinite(high) && high > 0) {
+    target.fiftyTwoWeekHigh = high;
+  }
+  if (typeof chg === 'number' && Number.isFinite(chg)) {
+    target.dayChangePercent = chg;
+  }
+}
+
 export interface SynthesizeFallbackInput {
   companyQuery: string;
   companyOfficialName: string;
@@ -1598,6 +1756,14 @@ export function synthesizeFallbackCompanyAnalysis(
     dividendYield: liveDivYield,
   };
   normalized.sources = sources.slice(0, 12);
+
+  if (!normalized.section2.detailedStatement) {
+    const builtStatement = buildDetailedStatementFromReport(researchReport);
+    if (builtStatement) {
+      normalized.section2.detailedStatement = builtStatement;
+    }
+  }
+  attachMarketSnapshotFields(normalized, auditedStats, researchReport);
 
   return normalized;
 }

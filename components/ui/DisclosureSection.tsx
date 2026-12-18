@@ -31,42 +31,42 @@ export default function DisclosureSection({
   const getBadgeStyle = () => {
     switch (badgeVariant) {
       case 'sage':
-        return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+        return 'bg-[var(--status-positive-bg)] text-[var(--status-positive)] border-[var(--status-positive-border)]';
       case 'coral':
-        return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+        return 'bg-[var(--status-negative-bg)] text-[var(--status-negative)] border-[var(--status-negative-border)]';
       case 'zinc':
-        return 'bg-zinc-800/80 text-zinc-300 border-zinc-700/60';
       default:
-        return 'bg-zinc-800/60 text-zinc-400 border-zinc-700/40';
+        return 'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border-[var(--border-hairline)]';
     }
   };
 
   return (
     <div
-      className={`rounded-xl bg-[#121217] border border-zinc-800/60 overflow-hidden transition-all duration-200 ${className}`}
+      className={`rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] overflow-hidden transition-[border-color,background-color] duration-150 ease-[var(--ease-out)] ${className}`}
     >
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-zinc-800/30 transition-colors cursor-pointer group"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--bg-surface-subtle)] transition-[transform,background-color] duration-150 ease-[var(--ease-out)] active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer group"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          {icon && <span className="text-zinc-400 flex-shrink-0">{icon}</span>}
+        <div className="flex items-center gap-3 min-w-0">
+          {icon && <span className="text-[var(--text-muted)] flex-shrink-0">{icon}</span>}
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-zinc-200 group-hover:text-white transition-colors truncate">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-medium text-[var(--text-primary)] transition-colors duration-150 truncate">
                 {title}
               </span>
               {badge !== undefined && (
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-medium border ${getBadgeStyle()}`}
+                  className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono font-medium tabular-nums border ${getBadgeStyle()}`}
                 >
                   {badge}
                 </span>
               )}
             </div>
             {subtitle && (
-              <p className="text-[11px] text-zinc-500 truncate mt-0.5">{subtitle}</p>
+              <p className="text-xs text-[var(--text-muted)] truncate mt-1">{subtitle}</p>
             )}
           </div>
         </div>
@@ -74,17 +74,17 @@ export default function DisclosureSection({
         <div className="flex items-center gap-2 flex-shrink-0 ml-3">
           {headerRight && <div onClick={(e) => e.stopPropagation()}>{headerRight}</div>}
           <span
-            className={`p-1 rounded-md text-zinc-400 group-hover:text-zinc-200 hover:bg-zinc-800 transition-transform duration-200 ${
-              isOpen ? 'rotate-180 text-zinc-200' : ''
+            className={`p-1 rounded-md text-[var(--text-muted)] group-hover:text-[var(--text-primary)] group-hover:bg-[var(--bg-surface-hover)] transition-[transform,color,background-color] duration-150 ease-[var(--ease-out)] motion-reduce:transition-none ${
+              isOpen ? 'rotate-180 text-[var(--text-primary)]' : ''
             }`}
           >
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDown className="w-4 h-4" strokeWidth={1.6} />
           </span>
         </div>
       </button>
 
       {isOpen && (
-        <div className="px-4 pb-4 pt-1 border-t border-zinc-800/40">
+        <div className="px-4 pb-4 pt-3 border-t border-[var(--border-hairline-subtle)] bg-[var(--bg-surface-subtle)]/50">
           {children}
         </div>
       )}

@@ -187,6 +187,7 @@ export const tier3Tests: E2ETestCase[] = [
         await page.navigate(ctx.config.baseUrl, 1000);
         await submitQueryAndWaitForDossier(page, '500014', ctx.config.timeoutMs);
         await page.click('button[title="Copy Markdown Report"]');
+        await page.bringToFront?.();
         const clip = await page.evaluate<string>('navigator.clipboard.readText()');
         assertNonEmptyString(clip, 'Clipboard Markdown for 500014');
         assertNoBannedPlaceholders(clip, '500014 Markdown export');

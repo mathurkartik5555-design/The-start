@@ -52,8 +52,8 @@ export function formatIndianCurrency(
   const cleanStr = str.replace(/,/g, '');
   const num = typeof value === 'number' ? value : parseFloat(cleanStr);
 
-  if (isNaN(num)) {
-    return str;
+  if (!Number.isFinite(num)) {
+    return fallback;
   }
 
   const sign = num < 0 ? '-' : '';
@@ -95,6 +95,9 @@ export function parseDelta(value: string | number | null | undefined): DeltaInfo
   }
 
   if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      return { text: '—', isPositive: false, isNegative: false, isNeutral: true };
+    }
     if (value > 0) {
       return {
         text: `+${value.toFixed(2)}%`,
@@ -149,9 +152,10 @@ export function parseDelta(value: string | number | null | undefined): DeltaInfo
  * Formats valuation multiples (e.g. P/E, P/B, EV/EBITDA) with standard 'x' suffix.
  */
 export function formatMultiplier(val: string | number | null | undefined): string {
-  if (val === null || val === undefined || val === '') return '—';
+  if (val === null || val === undefined || val === '') return 'N/A';
   const str = String(val).trim();
-  if (str === '—' || str === '-' || str === 'N/A') return '—';
+  if (str === '' || str.toUpperCase() === 'N/A') return 'N/A';
+  if (str === '—' || str === '-') return str;
   const firstMatch = str.match(/-?\d+(?:\.\d+)?/);
   if (!firstMatch) return str;
   const num = parseFloat(firstMatch[0]);
@@ -196,7 +200,7 @@ export function formatParentheses(text: string | number | null | undefined): Rea
     ' ',
     React.createElement(
       'span',
-      { className: 'text-[10px] sm:text-[11px] font-normal text-zinc-500 font-mono tracking-tight' },
+      { className: 'text-[11px] font-normal text-[var(--text-muted)] font-mono' },
       match[2]
     ),
     match[3] ? React.createElement('span', null, match[3]) : null

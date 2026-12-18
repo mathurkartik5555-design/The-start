@@ -31,20 +31,20 @@ export default function MetricCard({
 
   return (
     <div
-      className={`p-3.5 sm:p-4 rounded-xl bg-[#121217] border border-zinc-800/60 hover:border-zinc-700/60 transition-all flex flex-col justify-between ${className}`}
+      className={`p-4 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-hairline-strong)] transition-[background-color,border-color] duration-150 ease-[var(--ease-out)] flex flex-col justify-between ${className}`}
     >
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-400 truncate">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <span className="text-xs font-medium text-[var(--text-secondary)] truncate">
           {label}
         </span>
         {delta && (
           <span
-            className={`text-[11px] font-mono font-bold px-1.5 py-0.2 rounded ${
+            className={`text-[11px] font-mono font-medium tabular-nums px-1.5 py-0.5 rounded-md border shrink-0 ${
               delta.isPositive
-                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                ? 'bg-[var(--status-positive-bg)] text-[var(--status-positive)] border-[var(--status-positive-border)]'
                 : delta.isNegative
-                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                : 'bg-zinc-800 text-zinc-400 border border-zinc-700/40'
+                  ? 'bg-[var(--status-negative-bg)] text-[var(--status-negative)] border-[var(--status-negative-border)]'
+                  : 'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border-[var(--border-hairline)]'
             }`}
           >
             {delta.text}
@@ -53,18 +53,18 @@ export default function MetricCard({
       </div>
 
       <div className="flex items-baseline gap-2 flex-wrap">
-        <div className="text-lg sm:text-xl font-bold font-mono tracking-tight text-white tabular-nums">
+        <div className="text-lg sm:text-xl font-semibold font-mono tracking-[-0.015em] text-[var(--text-primary)] tabular-nums">
           {renderedValue}
         </div>
         {renderedSubValue && (
-          <span className="text-xs text-zinc-400 font-mono tabular-nums">
+          <span className="text-xs text-[var(--text-secondary)] font-mono tabular-nums">
             {renderedSubValue}
           </span>
         )}
       </div>
 
       {renderedFootnote && (
-        <p className="text-[10px] text-zinc-500 mt-1.5 border-t border-zinc-800/40 pt-1 font-mono">
+        <p className="text-[11px] text-[var(--text-muted)] mt-2 border-t border-[var(--border-hairline-subtle)] pt-2 font-mono tabular-nums">
           {renderedFootnote}
         </p>
       )}

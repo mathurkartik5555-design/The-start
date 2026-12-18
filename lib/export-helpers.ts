@@ -1,12 +1,41 @@
 import { CompanyAnalysis } from '@/lib/types';
+import { formatMultiplier } from '@/lib/formatters';
 import jsPDF from 'jspdf';
 
+function normalizeMetricText(val: string | number | null | undefined): string {
+  if (val === null || val === undefined) return 'N/A';
+  const str = String(val).trim();
+  if (!str || str === '—' || str === '-' || /^(?:n\/?a|—|-)x$/i.test(str) || str.toUpperCase() === 'N/A') {
+    return 'N/A';
+  }
+  return str;
+}
+
+function formatSafeMultiple(val: string | number | null | undefined): string {
+  const normalized = normalizeMetricText(val);
+  if (normalized === 'N/A') return 'N/A';
+  const formatted = formatMultiplier(normalized);
+  return !formatted || formatted === '—' || /^(?:n\/?a|—|-)x$/i.test(formatted) ? 'N/A' : formatted;
+}
+
 export function exportAnalysisAsMarkdown(analysis: CompanyAnalysis): string {
+  const km = analysis.section2?.keyMetrics;
+  const revLatest = normalizeMetricText(km?.revenueLatest);
+  const revGrowth = normalizeMetricText(km?.revenueGrowthYoY);
+  const ebitdaMargin = normalizeMetricText(km?.ebitdaMargin);
+  const patLatest = normalizeMetricText(km?.netProfitPAT);
+  const patGrowth = normalizeMetricText(km?.patGrowthYoY);
+  const roce = normalizeMetricText(km?.roce);
+  const roe = normalizeMetricText(km?.roe);
+  const debtToEquity = normalizeMetricText(km?.debtToEquity);
+  const peFormatted = formatSafeMultiple(km?.peRatio);
+  const pbFormatted = formatSafeMultiple(km?.pbRatio);
+
   return `# FINANCIALIST EQUITY RESEARCH REPORT
 ## ${analysis.companyName} (${analysis.tickerSymbol} - ${analysis.exchange})
-- **Sector**: ${analysis.sector} | **Industry**: ${analysis.industry}
-- **Market Cap**: ${analysis.marketCapCategory} | **Price**: ${analysis.currentPriceApprox || 'N/A'}
-- **Report Date**: ${analysis.lastUpdated} | **Grounded**: ${analysis.searchGroundedDate}
+- **Sector**: ${normalizeMetricText(analysis.sector)} | **Industry**: ${normalizeMetricText(analysis.industry)}
+- **Market Cap**: ${normalizeMetricText(analysis.marketCapCategory)} | **Price**: ${normalizeMetricText(analysis.currentPriceApprox)}
+- **Report Date**: ${normalizeMetricText(analysis.lastUpdated)} | **Grounded**: ${normalizeMetricText(analysis.searchGroundedDate)}
 
 ---
 
@@ -34,12 +63,12 @@ ${(analysis.section1?.marketShare || []).map((m) => `- ${m}`).join('\n')}
 ---
 
 ### SECTION 2: Financial Performance & Financial Health Overview
-- **Latest Revenue**: ${analysis.section2?.keyMetrics?.revenueLatest || '—'} (${analysis.section2?.keyMetrics?.revenueGrowthYoY || '—'})
-- **EBITDA Margin**: ${analysis.section2?.keyMetrics?.ebitdaMargin || '—'}
-- **Net Profit (PAT)**: ${analysis.section2?.keyMetrics?.netProfitPAT || '—'} (${analysis.section2?.keyMetrics?.patGrowthYoY || '—'})
-- **ROCE / ROE**: ${analysis.section2?.keyMetrics?.roce || '—'} / ${analysis.section2?.keyMetrics?.roe || '—'}
-- **Debt-to-Equity**: ${analysis.section2?.keyMetrics?.debtToEquity || '—'}
-- **P/E & P/B**: ${analysis.section2?.keyMetrics?.peRatio || '—'}x / ${analysis.section2?.keyMetrics?.pbRatio || '—'}x
+- **Latest Revenue**: ${revLatest} (${revGrowth})
+- **EBITDA Margin**: ${ebitdaMargin}
+- **Net Profit (PAT)**: ${patLatest} (${patGrowth})
+- **ROCE / ROE**: ${roce} / ${roe}
+- **Debt-to-Equity**: ${debtToEquity}
+- **P/E & P/B**: ${peFormatted} / ${pbFormatted}
 
 **Financial Health:**
 ${(analysis.section2?.financialHealthBullets || []).map((b) => `- ${b}`).join('\n')}
@@ -137,134 +166,160 @@ export function exportAnalysisAsPdf(analysis: CompanyAnalysis) {
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 40;
+  const margin = 42;
   const maxLineWidth = pageWidth - margin * 2;
-  let yPos = 40;
+  let yPos = 42;
 
-  const checkPageBreak = (neededHeight: number = 30) => {
-    if (yPos + neededHeight > doc.internal.pageSize.getHeight() - 40) {
+  const checkPageBreak = (neededHeight: number = 32) => {
+    if (yPos + neededHeight > doc.internal.pageSize.getHeight() - 42) {
       doc.addPage();
-      yPos = 40;
+      yPos = 42;
     }
   };
 
-  // Header Banner
-  doc.setFillColor(15, 23, 42); // Slate-900
-  doc.rect(0, 0, pageWidth, 75, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(18);
+  // Editorial Charcoal & Warm Paper Masthead (no garish slate-900 banner)
+  doc.setTextColor(17, 17, 19); // #111113
+  doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text('FINANCIALIST RESEARCH REPORT', margin, 35);
+  doc.text('FINANCIALIST EQUITY RESEARCH BRIEF', margin, yPos);
 
+  yPos += 16;
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(148, 163, 184);
+  doc.setTextColor(75, 75, 82); // #4B4B52
   doc.text(
-    `NSE/BSE Listed Indian Equities Analysis • ${analysis.companyName} (${analysis.tickerSymbol})`,
+    `${analysis.companyName} (${analysis.tickerSymbol} · ${analysis.exchange})`,
     margin,
-    55
+    yPos
   );
 
-  yPos = 95;
+  yPos += 10;
+  doc.setDrawColor(212, 212, 216);
+  doc.setLineWidth(0.75);
+  doc.line(margin, yPos, pageWidth - margin, yPos);
 
-  // Metadata block
-  doc.setFillColor(241, 245, 249);
-  doc.rect(margin, yPos, maxLineWidth, 45, 'F');
-  doc.setTextColor(30, 41, 59);
+  yPos += 14;
+
+  // Warm Paper Metadata Strip
+  doc.setFillColor(247, 247, 245); // #F7F7F5
+  doc.setDrawColor(228, 228, 231);
+  doc.rect(margin, yPos, maxLineWidth, 42, 'FD');
+  doc.setTextColor(17, 17, 19);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
-  doc.text(`Sector: ${analysis.sector} | Industry: ${analysis.industry}`, margin + 10, yPos + 18);
   doc.text(
-    `Market Cap: ${analysis.marketCapCategory} | Approx Price: ${analysis.currentPriceApprox || 'N/A'} | Date: ${analysis.lastUpdated}`,
+    `Sector: ${normalizeMetricText(analysis.sector)}  |  Industry: ${normalizeMetricText(analysis.industry)}`,
     margin + 10,
-    yPos + 34
+    yPos + 16
+  );
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(75, 75, 82);
+  doc.text(
+    `Market Cap: ${normalizeMetricText(analysis.marketCapCategory)}  |  Price: ${normalizeMetricText(analysis.currentPriceApprox)}  |  Date: ${normalizeMetricText(analysis.lastUpdated)}`,
+    margin + 10,
+    yPos + 31
   );
 
   yPos += 60;
 
   const addSectionHeader = (secNum: string, title: string) => {
-    checkPageBreak(35);
-    doc.setFillColor(16, 185, 129); // emerald
-    doc.rect(margin, yPos, 4, 16, 'F');
-    doc.setTextColor(15, 23, 42);
-    doc.setFontSize(12);
+    checkPageBreak(36);
+    doc.setFillColor(15, 118, 110); // #0F766E Teal-700 editorial accent rule
+    doc.rect(margin, yPos, 3, 14, 'F');
+    doc.setTextColor(17, 17, 19);
+    doc.setFontSize(11);
     doc.setFont('helvetica', 'bold');
-    doc.text(`SECTION ${secNum}: ${title}`, margin + 12, yPos + 12);
-    yPos += 24;
+    doc.text(`${secNum}. ${title}`, margin + 10, yPos + 11);
+    yPos += 22;
   };
 
   const addBullet = (text: string, indent: number = 0) => {
     checkPageBreak(20);
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(51, 65, 85);
+    doc.setTextColor(45, 45, 50);
     const lines = doc.splitTextToSize(`• ${text}`, maxLineWidth - indent);
     doc.text(lines, margin + indent, yPos);
     yPos += lines.length * 12 + 4;
   };
 
+  const km = analysis.section2?.keyMetrics;
+  const revLatest = normalizeMetricText(km?.revenueLatest);
+  const revGrowth = normalizeMetricText(km?.revenueGrowthYoY);
+  const patLatest = normalizeMetricText(km?.netProfitPAT);
+  const patGrowth = normalizeMetricText(km?.patGrowthYoY);
+  const ebitdaMargin = normalizeMetricText(km?.ebitdaMargin);
+  const roce = normalizeMetricText(km?.roce);
+  const roe = normalizeMetricText(km?.roe);
+  const debtToEquity = normalizeMetricText(km?.debtToEquity);
+  const peFormatted = formatSafeMultiple(km?.peRatio);
+  const pbFormatted = formatSafeMultiple(km?.pbRatio);
+
   // Section 1
   addSectionHeader('1', 'Company Profile & Business Anatomy');
   (analysis.section1?.whatDoesCompanyDo || []).forEach((b) => addBullet(b));
   addBullet(`Operating Sectors: ${(analysis.section1?.sectorsList || []).join(', ')}`);
-  addBullet(`Revenue Mix: ${(analysis.section1?.revenueMix || []).map((r) => `${r.segment} (${r.percentage}%)`).join(', ')}`);
+  addBullet(
+    `Revenue Mix: ${(analysis.section1?.revenueMix || [])
+      .map((r) => `${r.segment} (${r.percentage}%)`)
+      .join(', ')}`
+  );
   (analysis.section1?.marketShare || []).forEach((m) => addBullet(`Market Share: ${m}`));
 
   // Section 2
-  yPos += 10;
+  yPos += 8;
   addSectionHeader('2', 'Financial Performance & Health Overview');
   addBullet(
-    `Revenue: ${analysis.section2?.keyMetrics?.revenueLatest || '—'} (${analysis.section2?.keyMetrics?.revenueGrowthYoY || '—'}) | PAT: ${analysis.section2?.keyMetrics?.netProfitPAT || '—'} (${analysis.section2?.keyMetrics?.patGrowthYoY || '—'})`
+    `Revenue: ${revLatest} (${revGrowth})  |  PAT: ${patLatest} (${patGrowth})`
   );
   addBullet(
-    `EBITDA Margin: ${analysis.section2?.keyMetrics?.ebitdaMargin || '—'} | ROCE: ${analysis.section2?.keyMetrics?.roce || '—'} | ROE: ${analysis.section2?.keyMetrics?.roe || '—'}`
+    `EBITDA Margin: ${ebitdaMargin}  |  ROCE: ${roce}  |  ROE: ${roe}`
   );
-  addBullet(`Debt/Equity: ${analysis.section2?.keyMetrics?.debtToEquity || '—'} | P/E: ${analysis.section2?.keyMetrics?.peRatio || '—'}x`);
+  addBullet(`Debt/Equity: ${debtToEquity}  |  P/E: ${peFormatted}  |  P/B: ${pbFormatted}`);
   (analysis.section2?.financialHealthBullets || []).forEach((b) => addBullet(b));
 
   // Section 3
-  yPos += 10;
+  yPos += 8;
   addSectionHeader('3', 'Management Discussion & Future Outlook');
   (analysis.section3?.managementVision || []).forEach((b) => addBullet(`Vision: ${b}`));
   (analysis.section3?.growthGuidance || []).forEach((b) => addBullet(`Guidance: ${b}`));
   (analysis.section3?.capexAndExpansionPlans || []).forEach((b) => addBullet(`Capex: ${b}`));
 
   // Section 4
-  yPos += 10;
-  addSectionHeader('4', 'Top 3-4 Strengths & Moats');
+  yPos += 8;
+  addSectionHeader('4', 'Top Strengths & Competitive Moats');
   (analysis.section4?.strengths || []).forEach((s) => {
     addBullet(`${s.title} (${s.moatType || 'Moat'})`);
-    (s.bulletPoints || []).forEach((b) => addBullet(b, 15));
+    (s.bulletPoints || []).forEach((b) => addBullet(b, 14));
   });
 
   // Section 5
-  yPos += 10;
-  addSectionHeader('5', 'Top 3-4 Weaknesses & Vulnerabilities');
+  yPos += 8;
+  addSectionHeader('5', 'Top Weaknesses & Vulnerabilities');
   (analysis.section5?.weaknesses || []).forEach((w) => {
     addBullet(`${w.title} (${w.riskCategory || 'Risk'})`);
-    (w.bulletPoints || []).forEach((b) => addBullet(b, 15));
+    (w.bulletPoints || []).forEach((b) => addBullet(b, 14));
   });
 
   // Section 6
-  yPos += 10;
+  yPos += 8;
   addSectionHeader('6', 'Competitive Rivalry & Peers');
   (analysis.section6?.directPeersNSEBSE || []).forEach((p) =>
     addBullet(`${p.peerName} (${p.peerTicker}) - ${p.marketPosition}: ${p.keyDifference}`)
   );
 
   // Section 7
-  yPos += 10;
-  addSectionHeader('7', 'Sector Correlation & Macro (<60 words)');
+  yPos += 8;
+  addSectionHeader('7', 'Sector Correlation & Macro Factors');
   addBullet(`Correlation: ${analysis.section7?.sectorCorrelationAndExternalDependencies || ''}`);
   (analysis.section7?.macroHeadwinds || []).forEach((h) => addBullet(`Headwind: ${h}`));
   (analysis.section7?.macroTailwinds || []).forEach((t) => addBullet(`Tailwind: ${t}`));
 
   // Section 8
-  yPos += 10;
-  addSectionHeader('8', 'Real-World Implementation Case (<100 words)');
-  addBullet(`Everyday Touchpoint Story: ${analysis.section8?.realWorldCaseNarrative || ''}`);
+  yPos += 8;
+  addSectionHeader('8', 'Real-World Implementation Case');
+  addBullet(`Touchpoint Summary: ${analysis.section8?.realWorldCaseNarrative || ''}`);
 
   // Save File
-  doc.save(`Financialist_${analysis.tickerSymbol}_8_Section_Report.pdf`);
+  doc.save(`Financialist_${analysis.tickerSymbol}_Research_Report.pdf`);
 }

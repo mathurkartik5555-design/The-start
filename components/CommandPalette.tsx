@@ -1,16 +1,16 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { 
-  Search, 
-  TrendingUp, 
-  Layers, 
-  Bookmark, 
-  HelpCircle, 
-  Sparkles, 
-  Copy, 
-  Download, 
-  Building2, 
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  Search,
+  TrendingUp,
+  Layers,
+  Bookmark,
+  HelpCircle,
+  Sparkles,
+  Copy,
+  Download,
+  Building2,
   X,
   CornerDownLeft,
   Sliders,
@@ -18,7 +18,10 @@ import {
   Bot,
   Activity,
   Loader2,
+  Sun,
+  Moon,
 } from 'lucide-react';
+import { useTheme } from '@/lib/theme';
 
 interface EquitySearchItem {
   symbol: string;
@@ -71,6 +74,7 @@ export default function CommandPalette({
   onCopyMarkdown,
   currentTicker,
 }: CommandPaletteProps) {
+  const { theme, mounted, toggleTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [stockResults, setStockResults] = useState<EquitySearchItem[]>([]);
@@ -78,30 +82,28 @@ export default function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Global Keyboard Listener for ⌘K / Ctrl+K
+  const handleClose = useCallback(() => {
+    setQuery('');
+    setSelectedIndex(0);
+    setStockResults([]);
+    setIsSearchingStocks(false);
+    onClose();
+  }, [onClose]);
+
+  // Global Keyboard Listener for Escape when open
   useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      if (e.key === 'Escape') {
         e.preventDefault();
-        if (isOpen) {
-          onClose();
-        } else {
-          // Open
-          setQuery('');
-          setSelectedIndex(0);
-        }
-      }
-      if (e.key === 'Escape' && isOpen) {
-        e.preventDefault();
-        onClose();
+        handleClose();
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, handleClose]);
 
-  // Focus input when opened
+  // Instant focus input when opened (0ms animation)
   useEffect(() => {
     if (isOpen) {
       inputRef.current?.focus();
@@ -162,17 +164,58 @@ export default function CommandPalette({
     const actions: PaletteAction[] = [];
 
     // 1. Workspace Navigation Actions
-    const workspaceTabs: { id: string; title: string; subtitle: string; label?: string; description?: string; icon: React.ReactNode }[] = [
-      { id: 'snapshot', title: 'Executive Snapshot', subtitle: 'Key thesis, solvency, and touchpoints', label: '1. Executive Snapshot', description: 'Key thesis, solvency, and touchpoints', icon: <TrendingUp className="w-4 h-4 text-emerald-400" /> },
-      { id: 'financials', title: 'Financials & Valuation', subtitle: 'Balance sheet, margins, and multiples', label: '2. Financials & Valuation', description: 'Balance sheet, margins, and multiples', icon: <Sliders className="w-4 h-4 text-blue-400" /> },
-      { id: 'business', title: 'Business & Moats', subtitle: 'Revenue mix, customer segments, and advantages', label: '3. Business & Moats', description: 'Revenue mix, customer segments, and advantages', icon: <Building2 className="w-4 h-4 text-indigo-400" /> },
-      { id: 'governance', title: 'Governance & Risks', subtitle: 'Capex outlook, vulnerabilities, and macro', label: '4. Governance & Risks', description: 'Capex outlook, vulnerabilities, and macro', icon: <ShieldAlert className="w-4 h-4 text-rose-400" /> },
-      { id: 'research', title: 'AI Research Terminal', subtitle: 'Grounded NSE/BSE filing inquiries & Q&A', label: '5. AI Research Terminal', description: 'Grounded NSE/BSE filing inquiries & Q&A', icon: <Bot className="w-4 h-4 text-purple-400" /> },
-      { id: 'sentiment', title: '6. Sentiment Analysis', subtitle: 'Multi-platform social & market sentiment', label: '6. Sentiment Analysis', description: 'Multi-platform social & market sentiment', icon: <Activity className="w-4 h-4 text-cyan-400" /> },
+    const workspaceTabs: {
+      id: string;
+      title: string;
+      subtitle: string;
+      icon: React.ReactNode;
+    }[] = [
+      {
+        id: 'snapshot',
+        title: 'Executive Snapshot',
+        subtitle: 'Key thesis, solvency, and touchpoints',
+        icon: <TrendingUp className="w-4 h-4 text-[var(--status-positive)]" strokeWidth={1.6} />,
+      },
+      {
+        id: 'financials',
+        title: 'Financials & Valuation',
+        subtitle: 'Balance sheet, margins, and multiples',
+        icon: <Sliders className="w-4 h-4 text-[var(--chart-series-2)]" strokeWidth={1.6} />,
+      },
+      {
+        id: 'business',
+        title: 'Business & Moats',
+        subtitle: 'Revenue mix, customer segments, and advantages',
+        icon: <Building2 className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.6} />,
+      },
+      {
+        id: 'governance',
+        title: 'Governance & Risks',
+        subtitle: 'Capex outlook, vulnerabilities, and macro',
+        icon: <ShieldAlert className="w-4 h-4 text-[var(--status-negative)]" strokeWidth={1.6} />,
+      },
+      {
+        id: 'research',
+        title: 'Filing Copilot & Research',
+        subtitle: 'Grounded NSE/BSE filing inquiries & Q&A',
+        icon: <Bot className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.6} />,
+      },
+      {
+        id: 'sentiment',
+        title: 'Sentiment Analysis',
+        subtitle: 'Multi-platform social & market sentiment',
+        icon: <Activity className="w-4 h-4 text-[var(--status-warning)]" strokeWidth={1.6} />,
+      },
     ];
 
     workspaceTabs.forEach((tab) => {
-      if (!q || tab.title.toLowerCase().includes(q) || tab.subtitle.toLowerCase().includes(q) || 'tab'.includes(q) || 'workspace'.includes(q)) {
+      if (
+        !q ||
+        tab.title.toLowerCase().includes(q) ||
+        tab.subtitle.toLowerCase().includes(q) ||
+        'tab'.includes(q) ||
+        'workspace'.includes(q)
+      ) {
         actions.push({
           id: `tab-${tab.id}`,
           category: 'Workspace Tabs',
@@ -182,23 +225,48 @@ export default function CommandPalette({
           icon: tab.icon,
           handler: () => {
             onNavigateTab?.(tab.id);
-            onClose();
+            handleClose();
           },
         });
       }
     });
 
     // 2. Actions & Tools
-    const tools: { id: string; title: string; subtitle: string; badge?: string; icon: React.ReactNode; handler: () => void }[] = [
+    const isDark = mounted ? theme === 'dark' : true;
+    const tools: {
+      id: string;
+      title: string;
+      subtitle: string;
+      badge?: string;
+      icon: React.ReactNode;
+      handler: () => void;
+    }[] = [
+      {
+        id: 'tool-theme',
+        title: 'Toggle Light/Dark Theme',
+        subtitle: isDark
+          ? 'Switch to Warm Alabaster Light Theme'
+          : 'Switch to Deep Carbon Dark Theme',
+        badge: '⌘⇧L',
+        icon: isDark ? (
+          <Sun className="w-4 h-4 text-[var(--status-warning)]" strokeWidth={1.6} />
+        ) : (
+          <Moon className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.6} />
+        ),
+        handler: () => {
+          toggleTheme();
+          handleClose();
+        },
+      },
       {
         id: 'tool-copilot',
         title: currentTicker ? `Ask AI Copilot (${currentTicker})` : 'Ask AI Copilot',
         subtitle: 'Contextual side-by-side filings research & margin inquiry',
         badge: '⌘J',
-        icon: <Sparkles className="w-4 h-4 text-purple-400" />,
+        icon: <Sparkles className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.6} />,
         handler: () => {
           onOpenCopilot?.();
-          onClose();
+          handleClose();
         },
       },
       {
@@ -206,21 +274,21 @@ export default function CommandPalette({
         title: 'Open Watchlist',
         subtitle: 'View and manage tracked NSE/BSE tickers',
         badge: 'LIST',
-        icon: <Bookmark className="w-4 h-4 text-amber-400" />,
+        icon: <Bookmark className="w-4 h-4 text-[var(--status-warning)]" strokeWidth={1.6} />,
         handler: () => {
           onOpenWatchlist?.();
-          onClose();
+          handleClose();
         },
       },
       {
         id: 'tool-compare',
         title: 'Compare Direct Peers',
         subtitle: 'Multi-stock valuation and margin benchmarking',
-        badge: 'DUEL',
-        icon: <Layers className="w-4 h-4 text-indigo-400" />,
+        badge: 'PEER',
+        icon: <Layers className="w-4 h-4 text-[var(--chart-series-2)]" strokeWidth={1.6} />,
         handler: () => {
           onOpenComparison?.();
-          onClose();
+          handleClose();
         },
       },
       {
@@ -228,10 +296,10 @@ export default function CommandPalette({
         title: 'Export Institutional PDF',
         subtitle: 'Generate clean 8-section printable equity dossier',
         badge: 'PDF',
-        icon: <Download className="w-4 h-4 text-emerald-400" />,
+        icon: <Download className="w-4 h-4 text-[var(--status-positive)]" strokeWidth={1.6} />,
         handler: () => {
           onExportPdf?.();
-          onClose();
+          handleClose();
         },
       },
       {
@@ -239,10 +307,10 @@ export default function CommandPalette({
         title: 'Copy Markdown Report',
         subtitle: 'Export full structured analysis to clipboard',
         badge: 'MD',
-        icon: <Copy className="w-4 h-4 text-zinc-300" />,
+        icon: <Copy className="w-4 h-4 text-[var(--text-secondary)]" strokeWidth={1.6} />,
         handler: () => {
           onCopyMarkdown?.();
-          onClose();
+          handleClose();
         },
       },
       {
@@ -250,16 +318,21 @@ export default function CommandPalette({
         title: 'Financial Terminology Glossary',
         subtitle: 'Definitions of ROCE, EV/EBITDA, P/E, Solvency Ratios',
         badge: 'DOCS',
-        icon: <HelpCircle className="w-4 h-4 text-zinc-400" />,
+        icon: <HelpCircle className="w-4 h-4 text-[var(--text-muted)]" strokeWidth={1.6} />,
         handler: () => {
           onOpenGlossary?.();
-          onClose();
+          handleClose();
         },
       },
     ];
 
     tools.forEach((tool) => {
-      if (!q || tool.title.toLowerCase().includes(q) || tool.subtitle.toLowerCase().includes(q) || tool.badge?.toLowerCase().includes(q)) {
+      if (
+        !q ||
+        tool.title.toLowerCase().includes(q) ||
+        tool.subtitle.toLowerCase().includes(q) ||
+        tool.badge?.toLowerCase().includes(q)
+      ) {
         actions.push({
           id: tool.id,
           category: 'Actions & Tools',
@@ -272,41 +345,60 @@ export default function CommandPalette({
       }
     });
 
-    // 3. Equities (Live NSE/BSE Search Results)
-    effectiveStockResults.slice(0, 15).forEach((stock) => {
-      const subtitleParts = [stock.exchange, stock.sector, stock.industry].filter(Boolean);
-      actions.push({
-        id: `stock-${stock.symbol}-${stock.isin ?? stock.bseScripCode ?? stock.exchange}`,
-        category: 'Equities',
-        title: `${stock.name} (${stock.symbol})`,
-        subtitle: subtitleParts.length > 0 ? subtitleParts.join(' • ') : 'Listed Equity',
-        badge: stock.marketCapCr ? `₹${Math.round(stock.marketCapCr)} Cr` : stock.exchange || 'NSE/BSE',
-        icon: <Building2 className="w-4 h-4 text-zinc-400" />,
-        handler: () => {
-          onSelectStock(stock.symbol);
-          onClose();
-        },
+    // 3. Equities (Live NSE/BSE Search Results — never populated when query is empty)
+    if (q) {
+      effectiveStockResults.slice(0, 12).forEach((stock) => {
+        const subtitleParts = [stock.exchange, stock.sector, stock.industry].filter(Boolean);
+        actions.push({
+          id: `stock-${stock.symbol}-${stock.isin ?? stock.bseScripCode ?? stock.exchange}`,
+          category: 'Equities',
+          title: `${stock.name} (${stock.symbol})`,
+          subtitle: subtitleParts.length > 0 ? subtitleParts.join(' • ') : 'Listed Equity',
+          badge: stock.marketCapCr
+            ? `₹${Math.round(stock.marketCapCr)} Cr`
+            : stock.exchange || 'NSE/BSE',
+          icon: <Building2 className="w-4 h-4 text-[var(--text-muted)]" strokeWidth={1.6} />,
+          handler: () => {
+            onSelectStock(stock.symbol);
+            handleClose();
+          },
+        });
       });
-    });
 
-    // If query is non-empty and not an exact symbol match in live results, add custom live audit action
-    if (q && !effectiveStockResults.some((s) => s.symbol.toLowerCase() === q)) {
-      actions.unshift({
-        id: `stock-custom-${q.toUpperCase()}`,
-        category: 'Equities',
-        title: `Search & Audit "${q.toUpperCase()}"`,
-        subtitle: 'Live Search Grounded Analysis across NSE & BSE',
-        badge: 'LIVE',
-        icon: <Search className="w-4 h-4 text-emerald-400" />,
-        handler: () => {
-          onSelectStock(q.toUpperCase());
-          onClose();
-        },
-      });
+      if (!effectiveStockResults.some((s) => s.symbol.toLowerCase() === q)) {
+        actions.unshift({
+          id: `stock-custom-${q.toUpperCase()}`,
+          category: 'Equities',
+          title: `Search & Audit "${q.toUpperCase()}"`,
+          subtitle: 'Live Search Grounded Analysis across NSE & BSE',
+          badge: 'LIVE',
+          icon: <Search className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.6} />,
+          handler: () => {
+            onSelectStock(q.toUpperCase());
+            handleClose();
+          },
+        });
+      }
     }
 
     return actions;
-  }, [query, currentTicker, effectiveStockResults, onNavigateTab, onOpenCopilot, onOpenWatchlist, onOpenComparison, onExportPdf, onCopyMarkdown, onOpenGlossary, onSelectStock, onClose]);
+  }, [
+    query,
+    currentTicker,
+    effectiveStockResults,
+    mounted,
+    theme,
+    toggleTheme,
+    onNavigateTab,
+    onOpenCopilot,
+    onOpenWatchlist,
+    onOpenComparison,
+    onExportPdf,
+    onCopyMarkdown,
+    onOpenGlossary,
+    onSelectStock,
+    handleClose,
+  ]);
 
   // Handle arrow key navigation and enter
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -336,62 +428,80 @@ export default function CommandPalette({
 
   if (!isOpen) return null;
 
-  // Group items by category for rendering
   const categories = Array.from(new Set(items.map((i) => i.category)));
 
   return (
-    <div 
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/75 backdrop-blur-sm transition-opacity"
-      onClick={onClose}
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[var(--backdrop-scrim)] backdrop-blur-sm"
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
     >
-      <div 
-        className="w-full max-w-2xl bg-[#121217] border border-zinc-800/90 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] divide-y divide-zinc-800/80 animate-in fade-in zoom-in-95 duration-150"
+      <div
+        className="w-full max-w-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-2xl shadow-[var(--shadow-popover)] overflow-hidden flex flex-col max-h-[80vh] divide-y divide-[var(--border-hairline-subtle)]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Search Header Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 bg-[#121217]">
+        <div className="flex items-center gap-3 px-4 py-3 bg-[var(--bg-surface)]">
           {effectiveIsSearching ? (
-            <Loader2 className="w-5 h-5 text-cyan-400 animate-spin shrink-0" />
+            <Loader2
+              className="w-4 h-4 text-[var(--accent-primary)] animate-spin shrink-0"
+              strokeWidth={1.6}
+            />
           ) : (
-            <Search className="w-5 h-5 text-zinc-400 shrink-0" />
+            <Search className="w-4 h-4 text-[var(--text-muted)] shrink-0" strokeWidth={1.6} />
           )}
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
+              const next = e.target.value;
+              setQuery(next);
               setSelectedIndex(0);
+              if (!next.trim()) {
+                setStockResults([]);
+                setIsSearchingStocks(false);
+              }
             }}
             placeholder="Search NSE/BSE ticker, company name, sector, or command..."
-            className="w-full bg-transparent text-sm sm:text-base text-zinc-100 placeholder-zinc-500 focus:outline-none font-sans"
+            className="w-full bg-transparent text-sm sm:text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none font-sans"
           />
           {query && (
             <button
+              type="button"
               onClick={() => {
                 setQuery('');
                 setSelectedIndex(0);
+                setStockResults([]);
+                setIsSearchingStocks(false);
               }}
-              className="p-1 rounded-md text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+              aria-label="Clear command query"
+              className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" strokeWidth={1.6} />
             </button>
           )}
-          <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-medium text-zinc-400 bg-zinc-900 border border-zinc-700/80 rounded">
+          <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono font-medium text-[var(--text-muted)] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] rounded-md">
             ESC
           </kbd>
         </div>
 
         {/* Action / Result List */}
-        <div ref={listRef} className="overflow-y-auto p-2 divide-y divide-zinc-900 space-y-3">
+        <div
+          ref={listRef}
+          className="overflow-y-auto p-2 divide-y divide-[var(--border-hairline-subtle)] space-y-3"
+        >
           {items.length === 0 ? (
             <div className="py-12 text-center space-y-2">
-              <p className="text-sm text-zinc-400">
-                No equities or commands matching &quot;<span className="text-zinc-200">{query}</span>&quot;
+              <p className="text-sm text-[var(--text-secondary)]">
+                No equities or commands matching &quot;
+                <span className="text-[var(--text-primary)] font-medium">{query}</span>&quot;
               </p>
-              <p className="text-xs text-zinc-500">
-                Try searching by NSE symbol (e.g. <span className="text-emerald-400 font-mono">RELIANCE</span>, <span className="text-emerald-400 font-mono">TCS</span>, <span className="text-emerald-400 font-mono">HDFCBANK</span>)
+              <p className="text-xs text-[var(--text-muted)]">
+                Search any listed NSE/BSE company name, ticker symbol, ISIN, or BSE scrip code.
               </p>
             </div>
           ) : (
@@ -399,7 +509,7 @@ export default function CommandPalette({
               const categoryItems = items.filter((item) => item.category === category);
               return (
                 <div key={category} className="pt-1.5 first:pt-0">
-                  <div className="px-3 py-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-zinc-500">
+                  <div className="px-3 py-1.5 text-[11px] font-mono font-medium text-[var(--text-muted)]">
                     {category}
                   </div>
                   <div className="space-y-0.5">
@@ -413,22 +523,22 @@ export default function CommandPalette({
                           type="button"
                           onClick={item.handler}
                           onMouseEnter={() => setSelectedIndex(itemIndex)}
-                          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                          className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left cursor-pointer ${
                             isSelected
-                              ? 'bg-zinc-800 text-zinc-50 border-l-2 border-zinc-200'
-                              : 'text-zinc-300 hover:bg-zinc-900/80 hover:text-zinc-100'
+                              ? 'bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border-l-2 border-[var(--accent-primary)]'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-subtle)] hover:text-[var(--text-primary)] border-l-2 border-transparent'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className={`p-1.5 rounded-lg shrink-0 ${isSelected ? 'bg-zinc-900' : 'bg-zinc-900/60'}`}>
+                            <div className="p-1.5 rounded-lg shrink-0 bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline-subtle)]">
                               {item.icon}
                             </div>
                             <div className="min-w-0">
-                              <div className="text-xs sm:text-sm font-semibold truncate text-zinc-100">
+                              <div className="text-xs sm:text-sm font-medium truncate text-[var(--text-primary)]">
                                 {item.title}
                               </div>
                               {item.subtitle && (
-                                <div className="text-[11px] text-zinc-400 truncate">
+                                <div className="text-[11px] text-[var(--text-secondary)] truncate">
                                   {item.subtitle}
                                 </div>
                               )}
@@ -437,12 +547,15 @@ export default function CommandPalette({
 
                           <div className="flex items-center gap-2 shrink-0">
                             {item.badge && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-zinc-900 text-zinc-400 border border-zinc-800">
+                              <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-hairline)]">
                                 {item.badge}
                               </span>
                             )}
                             {isSelected && (
-                              <CornerDownLeft className="w-3.5 h-3.5 text-zinc-400 hidden sm:block" />
+                              <CornerDownLeft
+                                className="w-3.5 h-3.5 text-[var(--text-muted)] hidden sm:block"
+                                strokeWidth={1.6}
+                              />
                             )}
                           </div>
                         </button>
@@ -456,24 +569,32 @@ export default function CommandPalette({
         </div>
 
         {/* Terminal Keyboard Footer */}
-        <div className="px-4 py-2.5 bg-[#09090b] flex items-center justify-between text-[11px] font-mono text-zinc-500">
+        <div className="px-4 py-2.5 bg-[var(--bg-surface-subtle)] flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">↑</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">↓</kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
+                ↑
+              </kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
+                ↓
+              </kbd>
               navigate
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">↵</kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
+                ↵
+              </kbd>
               select
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">esc</kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)]">
+                esc
+              </kbd>
               close
             </span>
           </div>
-          <span className="hidden sm:inline text-zinc-600">
-            Financialist Terminal v2.0
+          <span className="hidden sm:inline text-[var(--text-muted)]">
+            Financialist Terminal
           </span>
         </div>
       </div>

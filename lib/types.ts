@@ -6,6 +6,9 @@ export interface CompanyAnalysis {
   industry: string;
   marketCapCategory: 'Large Cap' | 'Mid Cap' | 'Small Cap' | 'Micro Cap' | 'N/A';
   currentPriceApprox?: string;
+  fiftyTwoWeekLow?: string | number;
+  fiftyTwoWeekHigh?: string | number;
+  dayChangePercent?: string | number;
   currency: string;
   lastUpdated: string;
   searchGroundedDate: string;
@@ -17,7 +20,7 @@ export interface CompanyAnalysis {
     numberOfSectorsOperated: number;
     sectorsList: string[];
     revenueSources: string[]; // primary engines
-    revenueMix: { segment: string; percentage: number; description?: string }[];
+    revenueMix: { segment: string; percentage: number; value?: string; description?: string }[];
     customerMix: { category: string; share?: string; description: string }[];
     geographyMix: { region: string; percentage: number; description?: string }[];
     marketShare: string[];
@@ -44,22 +47,22 @@ export interface CompanyAnalysis {
     detailedStatement?: {
       periods: string[]; // e.g. ['FY22', 'FY23', 'FY24', 'LTM / FY25 (E)']
       revenue: { line: string; values: string[]; yoyGrowth: string; pctOfRev: string };
-      cogs: { line: string; values: string[]; yoyGrowth: string; pctOfRev: string; note?: string };
-      grossProfit: { line: string; values: string[]; margin: string; yoyGrowth: string };
-      opex: { line: string; values: string[]; yoyGrowth: string; pctOfRev: string };
+      cogs?: { line: string; values: string[]; yoyGrowth?: string; pctOfRev?: string; note?: string };
+      grossProfit?: { line: string; values: string[]; margin?: string; yoyGrowth?: string };
+      opex?: { line: string; values: string[]; yoyGrowth?: string; pctOfRev?: string };
       ebitda: { line: string; values: string[]; margin: string; yoyGrowth: string };
-      depreciation: { line: string; values: string[]; pctOfRev: string };
-      ebit: { line: string; values: string[]; margin: string; yoyGrowth: string };
-      financeCosts: { line: string; values: string[]; note?: string };
-      otherIncome: { line: string; values: string[] };
-      pbt: { line: string; values: string[]; margin: string; yoyGrowth: string };
-      taxExpense: { line: string; values: string[]; effectiveTaxRate: string };
+      depreciation?: { line: string; values: string[]; pctOfRev?: string };
+      ebit?: { line: string; values: string[]; margin?: string; yoyGrowth?: string };
+      financeCosts?: { line: string; values: string[]; note?: string };
+      otherIncome?: { line: string; values: string[] };
+      pbt?: { line: string; values: string[]; margin?: string; yoyGrowth?: string };
+      taxExpense?: { line: string; values: string[]; effectiveTaxRate?: string };
       pat: { line: string; values: string[]; margin: string; yoyGrowth: string };
       eps: { line: string; values: string[]; yoyGrowth: string };
-      cfo: { line: string; values: string[]; cashConversionRate: string };
-      capex: { line: string; values: string[]; reinvestmentRate: string };
-      fcff: { line: string; values: string[]; margin: string; formula: string };
-      fcfe: { line: string; values: string[]; margin: string; formula: string };
+      cfo?: { line: string; values: string[]; cashConversionRate?: string };
+      capex?: { line: string; values: string[]; reinvestmentRate?: string };
+      fcff?: { line: string; values: string[]; margin?: string; formula?: string };
+      fcfe?: { line: string; values: string[]; margin?: string; formula?: string };
     };
     financialHealthBullets: string[];
     balanceSheetStrength: string[];

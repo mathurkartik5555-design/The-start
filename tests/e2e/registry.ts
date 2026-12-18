@@ -6,6 +6,7 @@ import { tier1Tests } from './suites/tier1_features';
 import { tier2Tests } from './suites/tier2_boundaries';
 import { tier3Tests } from './suites/tier3_cross_feature';
 import { tier4Tests } from './suites/tier4_browser_e2e';
+import { tier5VisualRedesignTests } from './suites/tier5_visual_redesign';
 import type {
   E2ETestCase,
   FeatureId,
@@ -20,6 +21,7 @@ export const ALL_E2E_TESTS: E2ETestCase[] = [
   ...tier2Tests,
   ...tier3Tests,
   ...tier4Tests,
+  ...tier5VisualRedesignTests,
 ];
 
 export function filterE2ETests(

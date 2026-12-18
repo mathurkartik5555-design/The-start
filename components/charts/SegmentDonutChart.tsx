@@ -16,13 +16,12 @@ interface SegmentDonutChartProps {
 }
 
 const PALETTE = [
-  '#10b981', // Emerald
-  '#3b82f6', // Blue
-  '#8b5cf6', // Violet
-  '#f59e0b', // Amber
-  '#06b6d4', // Cyan
-  '#ec4899', // Pink
-  '#84cc16', // Lime
+  'var(--chart-series-1)',
+  'var(--chart-series-2)',
+  'var(--chart-series-3)',
+  'var(--chart-series-4)',
+  'var(--chart-series-5)',
+  'var(--chart-series-6)',
 ];
 
 function parseNumericPercentage(val: number | string): number {
@@ -41,167 +40,213 @@ function parseNumericPercentage(val: number | string): number {
   return isNaN(parsed) ? 0 : parsed;
 }
 
+function hasValidValue(val?: string): boolean {
+  if (!val) return false;
+  const trimmed = val.trim().toLowerCase();
+  return (
+    trimmed !== '' &&
+    trimmed !== 'n/a' &&
+    trimmed !== 'na' &&
+    trimmed !== 'null' &&
+    trimmed !== 'undefined' &&
+    trimmed !== '—' &&
+    trimmed !== '-'
+  );
+}
+
 export default function SegmentDonutChart({
   revenueMix = [],
-  title = 'Segment Revenue Distribution',
+  title = 'Segment revenue distribution',
 }: SegmentDonutChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
-  // Clean and normalize percentages safely
   const parsedItems = (revenueMix || []).map((item) => ({
     segment: item.segment || 'Other Operations',
     rawPercentage: item.percentage,
     numericVal: parseNumericPercentage(item.percentage),
     description: item.description,
-    value: item.value,
+    value: hasValidValue(item.value) ? item.value!.trim() : undefined,
   }));
 
   const rawTotal = parsedItems.reduce((acc, curr) => acc + curr.numericVal, 0);
 
-  const items = parsedItems.reduce<
-    Array<(typeof parsedItems)[number] & { normalizedPct: number; startPercent: number }>
-  >((acc, item) => {
-    const normalizedPct =
-      rawTotal > 0
-        ? Number(((item.numericVal / rawTotal) * 100).toFixed(1))
-        : Number((100 / (parsedItems.length || 1)).toFixed(1));
-    const prevEnd = acc.length > 0 ? acc[acc.length - 1].startPercent + acc[acc.length - 1].normalizedPct : 0;
-    acc.push({
-      ...item,
-      normalizedPct,
-      startPercent: prevEnd,
-    });
-    return acc;
-  }, []);
+  const items = parsedItems
+    .map((item) => {
+      const normalizedPct =
+        rawTotal > 0
+          ? Number(((item.numericVal / rawTotal) * 100).toFixed(1))
+          : Number((100 / (parsedItems.length || 1)).toFixed(1));
+      return {
+        ...item,
+        normalizedPct,
+      };
+    })
+    .sort((a, b) => b.normalizedPct - a.normalizedPct);
 
-  // SVG parameters
-  const size = 170;
-  const strokeWidth = 26;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-
-  const activeIndex = hoveredIdx !== null ? hoveredIdx : 0;
-  const activeItem = items[activeIndex];
+  const topSegment = items[0];
+  const anyHasValue = items.some((item) => Boolean(item.value));
 
   return (
-    <div className="rounded-xl bg-[#121217] border border-zinc-800/60 p-4 sm:p-5 flex flex-col justify-between">
-      <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-800/40">
-        <div className="flex items-center gap-2">
-          <PieChart className="w-4 h-4 text-emerald-400" />
-          <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+    <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-4 sm:p-5 flex flex-col justify-between gap-4">
+      {/* Header + Top-Segment Callout */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline-subtle)]">
+        <div className="flex items-center gap-2 min-w-0">
+          <PieChart className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0" strokeWidth={1.6} />
+          <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
             {title}
           </span>
         </div>
-        <span className="text-[11px] font-mono text-zinc-400">
-          {items.length} Operating Segments
-        </span>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {topSegment && (
+            <span className="px-2 py-0.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] text-[11px] font-mono text-[var(--text-secondary)] tabular-nums">
+              Lead:{' '}
+              <span className="text-[var(--status-positive)] font-semibold">
+                {topSegment.normalizedPct.toFixed(1)}%
+              </span>
+            </span>
+          )}
+          <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
+            {items.length} {items.length === 1 ? 'segment' : 'segments'}
+          </span>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center my-3">
-        {/* SVG Donut */}
-        <div className="md:col-span-5 flex items-center justify-center relative">
-          <div className="relative w-44 h-44 flex items-center justify-center">
-            <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-full transform -rotate-90">
-              {/* Background Track */}
-              <circle
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="transparent"
-                stroke="#27272a"
-                strokeWidth={strokeWidth}
-              />
-              {/* Segment Slices */}
+      {items.length === 0 ? (
+        <div className="py-8 px-4 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline-subtle)] text-center text-xs text-[var(--text-muted)]">
+          No segment mix disclosed
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {/* Horizontal Stacked Proportional Bar */}
+          <div className="relative">
+            <div
+              className="w-full h-3.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] overflow-hidden flex gap-px p-[1px]"
+              role="img"
+              aria-label="Segment revenue proportional distribution bar"
+            >
               {items.map((item, idx) => {
-                const strokeDasharray = `${(item.normalizedPct / 100) * circumference} ${circumference}`;
-                const strokeDashoffset = -((item.startPercent / 100) * circumference);
                 const color = PALETTE[idx % PALETTE.length];
                 const isHovered = hoveredIdx === idx;
+                const isDimmed = hoveredIdx !== null && !isHovered;
 
                 return (
-                  <circle
-                    key={idx}
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    fill="transparent"
-                    stroke={color}
-                    strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
-                    strokeDasharray={strokeDasharray}
-                    strokeDashoffset={strokeDashoffset}
-                    className="transition-all duration-200 cursor-pointer"
+                  <div
+                    key={`${item.segment}-${idx}`}
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
+                    style={{
+                      width: `${Math.max(item.normalizedPct, 1)}%`,
+                      backgroundColor: color,
+                      opacity: isDimmed ? 0.35 : 1,
+                    }}
+                    className="h-full first:rounded-l-[4px] last:rounded-r-[4px] cursor-pointer transition-opacity duration-150 ease-[var(--ease-out)]"
+                    title={`${item.segment}: ${item.normalizedPct.toFixed(1)}%${item.value ? ` (${item.value})` : ''}`}
                   />
                 );
               })}
-            </svg>
-
-            {/* Center Label */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
-              <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold truncate max-w-[100px]">
-                {activeItem ? activeItem.segment : 'Top Engine'}
-              </span>
-              <span className="text-base font-bold font-mono text-white tabular-nums mt-0.5">
-                {activeItem ? `${activeItem.normalizedPct}%` : '—'}
-              </span>
-              {activeItem?.value && (
-                <span className="text-[10px] font-mono text-emerald-400 truncate max-w-[100px]">
-                  {activeItem.value}
-                </span>
-              )}
             </div>
+
+            {/* Active Segment Tooltip Callout */}
+            {hoveredIdx !== null && items[hoveredIdx] && (
+              <div className="mt-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] text-[11px]">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2 h-2 rounded-full flex-shrink-0"
+                    style={{ backgroundColor: PALETTE[hoveredIdx % PALETTE.length] }}
+                  />
+                  <span className="text-[var(--text-primary)] font-medium truncate">
+                    {items[hoveredIdx].segment}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0 font-mono tabular-nums">
+                  {items[hoveredIdx].value && (
+                    <span className="text-[var(--text-secondary)]">{items[hoveredIdx].value}</span>
+                  )}
+                  <span className="text-[var(--status-positive)] font-semibold">
+                    {items[hoveredIdx].normalizedPct.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Sorted Breakdown Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[var(--border-hairline)] text-[11px] font-medium text-[var(--text-muted)]">
+                  <th className="py-1.5 pr-3 font-medium">Segment</th>
+                  <th className="py-1.5 px-2 font-medium w-24 sm:w-32">Share</th>
+                  {anyHasValue && (
+                    <th className="py-1.5 px-2 font-medium text-right">Value</th>
+                  )}
+                  <th className="py-1.5 pl-2 font-medium text-right">Mix %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-hairline-subtle)]">
+                {items.map((item, idx) => {
+                  const color = PALETTE[idx % PALETTE.length];
+                  const isHovered = hoveredIdx === idx;
+                  const isDimmed = hoveredIdx !== null && !isHovered;
+
+                  return (
+                    <tr
+                      key={`${item.segment}-${idx}`}
+                      onMouseEnter={() => setHoveredIdx(idx)}
+                      onMouseLeave={() => setHoveredIdx(null)}
+                      className={`cursor-pointer transition-[background-color,opacity] duration-150 ease-[var(--ease-out)] ${
+                        isHovered
+                          ? 'bg-[var(--bg-surface-hover)]/60'
+                          : isDimmed
+                          ? 'opacity-55'
+                          : 'hover:bg-[var(--bg-surface-subtle)]'
+                      }`}
+                    >
+                      <td className="py-2.5 pr-3 align-top">
+                        <div className="flex items-start gap-2">
+                          <span
+                            className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5"
+                            style={{ backgroundColor: color }}
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-[var(--text-primary)] leading-snug">
+                              {item.segment}
+                            </div>
+                            {item.description && (
+                              <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                                {item.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-2 align-middle">
+                        <div className="w-full h-1.5 rounded-full bg-[var(--bg-surface-subtle)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-opacity duration-150 ease-[var(--ease-out)]"
+                            style={{
+                              width: `${Math.min(100, Math.max(2, item.normalizedPct))}%`,
+                              backgroundColor: color,
+                            }}
+                          />
+                        </div>
+                      </td>
+                      {anyHasValue && (
+                        <td className="py-2.5 px-2 align-middle text-right font-mono text-[11px] text-[var(--text-secondary)] tabular-nums whitespace-nowrap">
+                          {item.value ?? 'N/A'}
+                        </td>
+                      )}
+                      <td className="py-2.5 pl-2 align-middle text-right font-mono text-xs font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                        {item.normalizedPct.toFixed(1)}%
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
-
-        {/* Segment Legend Matrix */}
-        <div className="md:col-span-7 space-y-2">
-          {items.map((item, idx) => {
-            const color = PALETTE[idx % PALETTE.length];
-            const isHovered = hoveredIdx === idx;
-
-            return (
-              <div
-                key={idx}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-                className={`p-2.5 rounded-lg transition-all border cursor-pointer ${
-                  isHovered
-                    ? 'bg-zinc-800/90 border-zinc-700'
-                    : 'bg-zinc-900/50 border-zinc-800/50 hover:bg-zinc-800/40'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="text-xs font-medium text-zinc-200 truncate">
-                      {item.segment}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    {item.value && (
-                      <span className="text-[11px] font-mono text-zinc-400">
-                        {item.value}
-                      </span>
-                    )}
-                    <span className="text-xs font-mono font-bold text-emerald-400 tabular-nums">
-                      {item.normalizedPct}%
-                    </span>
-                  </div>
-                </div>
-                {item.description && (
-                  <p className="text-[11px] text-zinc-400 mt-1 line-clamp-1 pl-4.5">
-                    {item.description}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

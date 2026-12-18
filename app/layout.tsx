@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+import { ThemeProvider } from '@/lib/theme';
 
 const sansFont = Inter({
   subsets: ['latin'],
@@ -15,33 +16,39 @@ const monoFont = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Financialist - Institutional Equity Terminal (NSE / BSE)',
+  title: 'Financialist — Institutional Equity Terminal (NSE / BSE)',
   description:
-    'Institutional-grade equity research terminal and 8-dimensional fundamental intelligence engine for Indian listed companies.',
+    'Institutional-grade fundamental equity research terminal for NSE & BSE listed companies.',
   openGraph: {
-    title: 'Financialist - Institutional Equity Terminal',
+    title: 'Financialist — Institutional Equity Terminal',
     description:
-      'Institutional-grade equity research terminal and 8-dimensional fundamental intelligence engine for Indian listed companies.',
+      'Institutional-grade fundamental equity research terminal for NSE & BSE listed companies.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Financialist - Institutional Equity Terminal',
+    title: 'Financialist — Institutional Equity Terminal',
     description: 'Institutional-grade equity research terminal for NSE & BSE listed companies.',
   },
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var k='financialist-theme';var t=localStorage.getItem(k);var d=(t==='light'||t==='dark')?t:(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');var r=document.documentElement;r.dataset.theme=d;r.classList.toggle('dark',d==='dark');r.style.colorScheme=d;}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`h-full bg-[#09090b] text-zinc-100 antialiased ${sansFont.variable} ${monoFont.variable}`}
+      suppressHydrationWarning
+      className={`h-full bg-[var(--bg-canvas)] text-[var(--text-primary)] antialiased ${sansFont.variable} ${monoFont.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body
         suppressHydrationWarning
-        className="min-h-full flex flex-col font-sans bg-[#09090b] text-zinc-100 selection:bg-zinc-800 selection:text-zinc-100"
+        className="min-h-full flex flex-col font-sans bg-[var(--bg-canvas)] text-[var(--text-primary)]"
       >
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

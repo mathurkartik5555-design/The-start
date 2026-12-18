@@ -57,6 +57,7 @@ export const tier4Tests: E2ETestCase[] = [
         }
 
         await page.click('button[title="Copy Markdown Report"]');
+        await page.bringToFront?.();
         const clip = await page.evaluate<string>('navigator.clipboard.readText()');
         assertNonEmptyString(clip, 'T4-01 Clipboard Markdown');
         assertNoBannedPlaceholders(clip, 'T4-01 Markdown');

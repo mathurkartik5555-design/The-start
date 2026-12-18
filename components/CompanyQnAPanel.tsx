@@ -1,41 +1,64 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Sparkles, Send, HelpCircle, Bot, Globe, ExternalLink, ArrowRight } from 'lucide-react';
-import { ThinkingOrb } from 'thinking-orbs';
+import React, { useState, useEffect, useRef } from 'react';
+import { Sparkles, Send, Bot, Globe, ExternalLink, ArrowRight, Loader2 } from 'lucide-react';
 import { CompanyAnalysis } from '@/lib/types';
 
 interface CompanyQnAPanelProps {
   analysis: CompanyAnalysis;
 }
 
+interface QnaEntry {
+  q: string;
+  a: string;
+  sources?: { title: string; uri: string }[];
+}
+
 export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
   const [question, setQuestion] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [chatHistory, setChatHistory] = useState<
-    { q: string; a: string; sources?: { title: string; uri: string }[] }[]
-  >([]);
+  const [loadingTicker, setLoadingTicker] = useState<string | null>(null);
+  const [historyByTicker, setHistoryByTicker] = useState<Record<string, QnaEntry[]>>({});
+  const askAbortRef = useRef<AbortController | null>(null);
+
+  const ticker = analysis.tickerSymbol;
+  const chatHistory = historyByTicker[ticker] || [];
+  const isLoading = loadingTicker === ticker;
+
+  // Abort any in-flight /api/ask request when active equity changes or component unmounts
+  useEffect(() => {
+    return () => {
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
+    };
+  }, [ticker]);
 
   const sampleQuestions = [
-    `What are ${analysis.tickerSymbol}'s latest quarterly margins & growth drivers?`,
-    `What is the dividend payout history and yield for ${analysis.tickerSymbol}?`,
+    `What are ${ticker}'s latest quarterly margins & growth drivers?`,
+    `What is the dividend payout history and yield for ${ticker}?`,
     `Who is the current Managing Director / CEO and leadership team?`,
-    `What are the key upcoming capex milestones for FY25-FY27?`,
+    `What are the key upcoming capex milestones and growth outlook?`,
   ];
 
   const handleAsk = async (queryText: string) => {
     if (!queryText.trim() || isLoading) return;
     const currentQ = queryText.trim();
+    const requestTicker = ticker;
+
+    askAbortRef.current?.abort();
+    const controller = new AbortController();
+    askAbortRef.current = controller;
+
     setQuestion('');
-    setIsLoading(true);
+    setLoadingTicker(requestTicker);
 
     try {
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           companyName: analysis.companyName,
-          ticker: analysis.tickerSymbol,
+          ticker: requestTicker,
           question: currentQ,
           analysisContext: {
             revenue: analysis.section2?.keyMetrics?.revenueLatest,
@@ -47,48 +70,59 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
       });
 
       const data = await res.json();
-      if (data.answer) {
-        setChatHistory((prev) => [
-          ...prev,
-          { q: currentQ, a: data.answer, sources: data.sources },
-        ]);
-      } else {
-        setChatHistory((prev) => [
-          ...prev,
-          { q: currentQ, a: data.error || 'Unable to retrieve grounded answer.' },
-        ]);
-      }
-    } catch (err: any) {
-      console.error('Error asking question:', err);
-      setChatHistory((prev) => [
+      if (controller.signal.aborted || askAbortRef.current !== controller) return;
+
+      setHistoryByTicker((prev) => ({
         ...prev,
-        { q: currentQ, a: err?.message || 'Network error while querying filing copilot.' },
-      ]);
+        [requestTicker]: [
+          ...(prev[requestTicker] || []),
+          {
+            q: currentQ,
+            a: data.answer || data.error || 'Unable to retrieve grounded answer.',
+            sources: data.sources,
+          },
+        ],
+      }));
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      if (askAbortRef.current !== controller) return;
+      const errMsg =
+        err instanceof Error ? err.message : 'Network error while querying filing copilot.';
+      setHistoryByTicker((prev) => ({
+        ...prev,
+        [requestTicker]: [
+          ...(prev[requestTicker] || []),
+          { q: currentQ, a: errMsg },
+        ],
+      }));
     } finally {
-      setIsLoading(false);
+      if (askAbortRef.current === controller || askAbortRef.current === null) {
+        setLoadingTicker((curr) => (curr === requestTicker ? null : curr));
+      }
     }
   };
 
   return (
-    <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 space-y-4 shadow-lg flex flex-col relative">
+    <section className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4 flex flex-col relative">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
+      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
         <div className="flex items-center gap-2">
-          <span className="text-xs uppercase tracking-widest font-black text-indigo-400">
+          <Bot className="w-4 h-4 text-[var(--accent-primary)]" strokeWidth={1.6} />
+          <h3 className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
             Grounding Q&amp;A Assistant
-          </span>
+          </h3>
         </div>
-        <span className="text-[10px] bg-indigo-500/10 text-indigo-400 px-2 py-0.5 rounded-full border border-indigo-500/20 font-mono font-bold uppercase flex items-center gap-1">
-          <Bot className="w-3 h-3" />
-          {analysis.tickerSymbol} Live
+        <span className="text-[11px] bg-[var(--accent-primary-muted)] text-[var(--accent-primary)] px-2 py-0.5 rounded-md border border-[var(--border-hairline)] font-mono font-medium flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
+          {ticker} Live
         </span>
       </div>
 
       {/* Suggested prompts */}
       <div className="space-y-2">
-        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-          <Sparkles className="w-3 h-3 text-indigo-400" />
-          Suggested Financial Inquiries
+        <div className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
+          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-primary)]" strokeWidth={1.6} />
+          <span>Suggested financial inquiries</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {sampleQuestions.map((sq, idx) => (
@@ -97,10 +131,13 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
               type="button"
               onClick={() => handleAsk(sq)}
               disabled={isLoading}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800/50 hover:border-indigo-500/40 text-left text-xs text-slate-300 hover:text-white transition-all flex items-center justify-between group cursor-pointer disabled:opacity-50"
+              className="p-2.5 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-hairline-strong)] hover:bg-[var(--bg-surface-hover)] text-left text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-[background-color,border-color,color] duration-150 flex items-center justify-between group cursor-pointer disabled:opacity-50"
             >
               <span className="truncate pr-2">{sq}</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-600 group-hover:text-indigo-400 shrink-0" />
+              <ArrowRight
+                className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--accent-primary)] shrink-0"
+                strokeWidth={1.6}
+              />
             </button>
           ))}
         </div>
@@ -113,26 +150,26 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
             <div key={idx} className="space-y-2.5">
               {/* Question */}
               <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-md bg-slate-800 flex items-center justify-center text-xs text-slate-300 font-bold shrink-0">
+                <div className="w-6 h-6 rounded-md bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] flex items-center justify-center text-xs text-[var(--text-secondary)] font-mono font-semibold shrink-0">
                   Q
                 </div>
-                <div className="text-xs sm:text-sm font-semibold text-white bg-slate-800/80 px-3.5 py-2 rounded-xl border border-slate-700">
+                <div className="text-xs sm:text-sm font-medium text-[var(--text-primary)] bg-[var(--bg-surface-subtle)] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)]">
                   {item.q}
                 </div>
               </div>
 
               {/* Answer */}
               <div className="flex items-start gap-2.5">
-                <div className="w-6 h-6 rounded-md bg-indigo-950 border border-indigo-700/50 flex items-center justify-center text-xs text-indigo-400 font-bold shrink-0">
+                <div className="w-6 h-6 rounded-md bg-[var(--accent-primary-muted)] border border-[var(--border-hairline)] flex items-center justify-center text-[11px] text-[var(--accent-primary)] font-mono font-semibold shrink-0">
                   AI
                 </div>
-                <div className="p-4 rounded-xl bg-slate-950/90 border border-slate-800 text-xs sm:text-sm text-slate-200 leading-relaxed space-y-2.5 flex-1">
+                <div className="p-4 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed space-y-2.5 flex-1 min-w-0 break-words">
                   <div className="whitespace-pre-line">{item.a}</div>
 
                   {item.sources && item.sources.length > 0 && (
-                    <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
-                      <span className="flex items-center gap-1 font-medium text-emerald-400">
-                        <Globe className="w-3 h-3" />
+                    <div className="pt-2 border-t border-[var(--border-hairline-subtle)] flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                      <span className="flex items-center gap-1 font-medium text-[var(--status-positive)]">
+                        <Globe className="w-3 h-3" strokeWidth={1.6} />
                         Grounded Sources:
                       </span>
                       {item.sources.map((s, sIdx) => (
@@ -141,10 +178,10 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
                           href={s.uri}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-emerald-300 border border-slate-800 truncate max-w-[180px] flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] border border-[var(--border-hairline)] truncate max-w-[180px] flex items-center gap-1 transition-colors"
                         >
                           <span className="truncate">{s.title}</span>
-                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                          <ExternalLink className="w-2.5 h-2.5 shrink-0" strokeWidth={1.6} />
                         </a>
                       ))}
                     </div>
@@ -157,22 +194,17 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
       )}
 
       {isLoading && (
-        <div className="p-4 rounded-xl bg-slate-950/90 border border-indigo-500/30 flex items-center gap-4">
-          <div className="shrink-0">
-            <ThinkingOrb
-              state="searching"
-              size={64}
-              theme="dark"
-              color="#818cf8"
-              aria-label={`Searching disclosures for ${analysis.tickerSymbol}`}
-            />
-          </div>
+        <div className="p-4 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] flex items-start gap-3">
+          <Loader2
+            className="w-4 h-4 text-[var(--accent-primary)] animate-spin shrink-0 mt-0.5"
+            strokeWidth={1.6}
+          />
           <div className="flex-1 min-w-0 space-y-1.5">
-            <p className="text-xs font-mono font-semibold text-indigo-300">
-              Searching NSE/BSE disclosures &amp; grounded filings for {analysis.tickerSymbol}...
+            <p className="text-xs font-mono font-medium text-[var(--accent-primary)]">
+              Searching NSE/BSE disclosures &amp; grounded filings for {ticker}...
             </p>
-            <div className="h-2.5 w-4/5 rounded bg-slate-800/70 animate-pulse" />
-            <div className="h-2.5 w-3/5 rounded bg-slate-800/70 animate-pulse" />
+            <div className="h-2.5 w-4/5 rounded animate-shimmer" />
+            <div className="h-2.5 w-3/5 rounded animate-shimmer" />
           </div>
         </div>
       )}
@@ -191,19 +223,19 @@ export default function CompanyQnAPanel({ analysis }: CompanyQnAPanelProps) {
           onChange={(e) => setQuestion(e.target.value)}
           placeholder={`Ask any specific question about ${analysis.companyName} financials, filings, or management...`}
           disabled={isLoading}
-          className="w-full pl-4 pr-24 py-3 bg-slate-950 text-xs sm:text-sm text-white placeholder-slate-500 rounded-xl border border-slate-700 focus:outline-none focus:border-indigo-500 transition-colors"
+          className="w-full pl-4 pr-24 py-3 bg-[var(--bg-surface-subtle)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] rounded-xl border border-[var(--border-hairline)] focus:outline-none focus:border-[var(--border-hairline-strong)] transition-colors"
         />
         <button
           type="submit"
           disabled={isLoading || !question.trim()}
-          className="absolute right-2 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-lg flex items-center gap-1 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+          className="absolute right-2 px-3 py-1.5 bg-[var(--bg-surface-active)] hover:opacity-90 text-[var(--text-on-active)] font-medium text-xs rounded-lg flex items-center gap-1 transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           {isLoading ? (
-            <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.6} />
           ) : (
             <>
               <span>Ask</span>
-              <Send className="w-3 h-3" />
+              <Send className="w-3 h-3" strokeWidth={1.6} />
             </>
           )}
         </button>

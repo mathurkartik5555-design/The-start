@@ -25,18 +25,18 @@ function parseEnvTiers(): TierId[] {
 const isLiveEnabled = process.env.E2E_RUN === '1';
 
 describe('Financialist Opaque-Box E2E Registry', () => {
-  test('registers exact 4-tier test matrix counts (54 + 54 + 12 + 6 = 126)', () => {
+  test('registers exact 4-tier test matrix counts (54 + 54 + 12 + 12 = 132)', () => {
     const counts = countByTier(ALL_E2E_TESTS);
     expect(counts[1]).toBe(54);
     expect(counts[2]).toBe(54);
     expect(counts[3]).toBe(12);
-    expect(counts[4]).toBe(6);
-    expect(ALL_E2E_TESTS.length).toBe(126);
+    expect(counts[4]).toBe(12);
+    expect(ALL_E2E_TESTS.length).toBe(132);
   });
 
   if (!isLiveEnabled) {
     test('live E2E execution is gated until E2E_RUN=1 is set', () => {
-      assert.equal(ALL_E2E_TESTS.length, 126);
+      assert.equal(ALL_E2E_TESTS.length, 132);
     });
   }
 });

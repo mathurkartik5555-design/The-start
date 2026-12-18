@@ -1,24 +1,24 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Sparkles, 
-  Send, 
-  Bot, 
-  Globe, 
-  ExternalLink, 
-  X, 
-  Copy, 
-  Check, 
+import {
+  Sparkles,
+  Send,
+  Bot,
+  Globe,
+  ExternalLink,
+  X,
+  Copy,
+  Check,
   ArrowRight,
   TrendingUp,
   ShieldAlert,
   Sliders,
   Building2,
-  FileText
+  FileText,
+  Loader2,
 } from 'lucide-react';
 import { CompanyAnalysis } from '@/lib/types';
-import { ThinkingOrb } from 'thinking-orbs';
 
 export interface FloatingCopilotDrawerProps {
   isOpen: boolean;
@@ -40,82 +40,109 @@ export default function FloatingCopilotDrawer({
   analysis,
 }: FloatingCopilotDrawerProps) {
   const [question, setQuestion] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loadingTicker, setLoadingTicker] = useState<string | null>(null);
+  const [messagesByTicker, setMessagesByTicker] = useState<Record<string, ChatMessage[]>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const askAbortRef = useRef<AbortController | null>(null);
 
-  // Active ticker context
   const ticker = analysis?.tickerSymbol || 'EQUITY';
   const companyName = analysis?.companyName || 'Indian Listed Company';
+  const messages = messagesByTicker[ticker] || [];
+  const isLoading = loadingTicker === ticker;
 
-  // Preset Financial Research Chips
   const presetChips = [
-    { label: 'Audit Q3 margin drivers', icon: <TrendingUp className="w-3 h-3 text-emerald-400" /> },
-    { label: 'Evaluate capex guidance', icon: <Building2 className="w-3 h-3 text-blue-400" /> },
-    { label: 'Check debt & liquidity', icon: <Sliders className="w-3 h-3 text-amber-400" /> },
-    { label: 'Moat analysis vs peers', icon: <ShieldAlert className="w-3 h-3 text-purple-400" /> },
-    { label: 'Management track record', icon: <FileText className="w-3 h-3 text-zinc-400" /> },
+    {
+      label: 'Audit Q3 margin drivers',
+      icon: <TrendingUp className="w-3 h-3 text-[var(--status-positive)]" strokeWidth={1.6} />,
+    },
+    {
+      label: 'Evaluate capex guidance',
+      icon: <Building2 className="w-3 h-3 text-[var(--chart-series-2)]" strokeWidth={1.6} />,
+    },
+    {
+      label: 'Check debt & liquidity',
+      icon: <Sliders className="w-3 h-3 text-[var(--status-warning)]" strokeWidth={1.6} />,
+    },
+    {
+      label: 'Moat analysis vs peers',
+      icon: <ShieldAlert className="w-3 h-3 text-[var(--accent-primary)]" strokeWidth={1.6} />,
+    },
+    {
+      label: 'Management track record',
+      icon: <FileText className="w-3 h-3 text-[var(--text-muted)]" strokeWidth={1.6} />,
+    },
   ];
 
-  // Global Keyboard Listener for ⌘J / Ctrl+J
+  // Abort any in-flight /api/ask request when active ticker changes or component unmounts
   useEffect(() => {
+    return () => {
+      askAbortRef.current?.abort();
+      askAbortRef.current = null;
+    };
+  }, [ticker]);
+
+  // Escape key closes drawer
+  useEffect(() => {
+    if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
-        e.preventDefault();
-        if (isOpen) {
-          onClose();
-        }
-      }
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
   // Focus input when opened
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 150);
-    }
+    if (!isOpen) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 120);
+    return () => window.clearTimeout(timer);
   }, [isOpen]);
 
   // Scroll chat to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading]);
+  }, [messages.length, isLoading]);
 
   const handleAsk = async (queryText: string) => {
     const cleanQuery = queryText.trim();
     if (!cleanQuery || isLoading) return;
 
-    const userMessageId = `user-${Date.now()}`;
-    const newMessages: ChatMessage[] = [
-      ...messages,
-      {
-        id: userMessageId,
-        sender: 'user',
-        text: cleanQuery,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ];
+    askAbortRef.current?.abort();
+    const controller = new AbortController();
+    askAbortRef.current = controller;
 
-    setMessages(newMessages);
+    const requestTicker = ticker;
+    const requestCompanyName = companyName;
+    const userMessageId = `user-${Date.now()}`;
+
+    setMessagesByTicker((prev) => ({
+      ...prev,
+      [requestTicker]: [
+        ...(prev[requestTicker] || []),
+        {
+          id: userMessageId,
+          sender: 'user',
+          text: cleanQuery,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    }));
     setQuestion('');
-    setIsLoading(true);
+    setLoadingTicker(requestTicker);
 
     try {
       const res = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
-          companyName,
-          ticker,
+          companyName: requestCompanyName,
+          ticker: requestTicker,
           question: cleanQuery,
           analysisContext: analysis
             ? {
@@ -134,43 +161,49 @@ export default function FloatingCopilotDrawer({
       });
 
       const data = await res.json();
-      const aiMessageId = `ai-${Date.now()}`;
+      if (controller.signal.aborted || askAbortRef.current !== controller) return;
 
-      if (data.answer) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: aiMessageId,
-            sender: 'ai',
-            text: data.answer,
-            sources: data.sources || [],
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-      } else {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: aiMessageId,
-            sender: 'ai',
-            text: data.error || 'Failed to retrieve grounded equity filing answer.',
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-      }
-    } catch (err: any) {
-      console.error('Copilot Ask Error:', err);
-      setMessages((prev) => [
+      const aiMessageId = `ai-${Date.now()}`;
+      setMessagesByTicker((prev) => ({
         ...prev,
-        {
-          id: `ai-err-${Date.now()}`,
-          sender: 'ai',
-          text: `Error connecting to research engine: ${err?.message || 'Network failure'}`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
+        [requestTicker]: [
+          ...(prev[requestTicker] || []),
+          data.answer
+            ? {
+                id: aiMessageId,
+                sender: 'ai',
+                text: data.answer,
+                sources: data.sources || [],
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              }
+            : {
+                id: aiMessageId,
+                sender: 'ai',
+                text: data.error || 'Failed to retrieve grounded equity filing answer.',
+                timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              },
+        ],
+      }));
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      if (askAbortRef.current !== controller) return;
+      const errMsg = err instanceof Error ? err.message : 'Network failure';
+      setMessagesByTicker((prev) => ({
+        ...prev,
+        [requestTicker]: [
+          ...(prev[requestTicker] || []),
+          {
+            id: `ai-err-${Date.now()}`,
+            sender: 'ai',
+            text: `Error connecting to research engine: ${errMsg}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ],
+      }));
     } finally {
-      setIsLoading(false);
+      if (askAbortRef.current === controller || askAbortRef.current === null) {
+        setLoadingTicker((curr) => (curr === requestTicker ? null : curr));
+      }
     }
   };
 
@@ -187,51 +220,58 @@ export default function FloatingCopilotDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Research Copilot"
+    >
       {/* Backdrop */}
-      <div 
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+      <div
+        className="fixed inset-0 bg-[var(--backdrop-scrim)] backdrop-blur-sm transition-opacity duration-[220ms] ease-[var(--ease-drawer)] starting:opacity-0"
         onClick={onClose}
       />
 
       {/* Slide-over Drawer Panel */}
-      <div className="fixed inset-y-0 right-0 w-full sm:w-[500px] lg:w-[560px] bg-[#121217] border-l border-zinc-800/90 shadow-2xl flex flex-col z-50 animate-in slide-in-from-right duration-200">
+      <div className="fixed inset-y-0 right-0 w-full sm:w-[500px] lg:w-[560px] bg-[var(--bg-surface)] border-l border-[var(--border-hairline)] shadow-[var(--shadow-popover)] flex flex-col z-50 transition-[transform,opacity] duration-[220ms] ease-[var(--ease-drawer)] starting:translate-x-4 starting:opacity-0 motion-reduce:transition-none">
         {/* Top Header */}
-        <div className="px-4 py-3.5 border-b border-zinc-800/80 bg-[#09090b] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center justify-center text-zinc-100">
-              <Bot className="w-4 h-4 text-purple-400" />
+        <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-[var(--accent-primary-muted)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--accent-primary)] shrink-0">
+              <Bot className="w-4 h-4" strokeWidth={1.6} />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-zinc-100">
-                  AI Research Copilot
+                <span className="text-sm font-semibold text-[var(--text-primary)]">
+                  Research Copilot
                 </span>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                <span className="px-1.5 py-0.5 rounded-md text-[11px] font-mono font-medium bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-hairline)]">
                   {ticker}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400 font-mono truncate max-w-[280px]">
-                {companyName} • Live Grounding
+              <p className="text-[11px] text-[var(--text-secondary)] font-mono truncate max-w-[280px]">
+                {companyName} • Live grounding
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <kbd className="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-mono font-medium text-zinc-400 bg-zinc-900 border border-zinc-800 rounded">
+          <div className="flex items-center gap-2 shrink-0">
+            <kbd className="hidden sm:inline-flex px-1.5 py-0.5 text-[11px] font-mono font-medium text-[var(--text-muted)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-md">
               ⌘J
             </kbd>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+              aria-label="Close research copilot"
+              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-[transform,background-color,color] duration-150 ease-[var(--ease-out)] active:scale-[0.97] cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" strokeWidth={1.6} />
             </button>
           </div>
         </div>
 
         {/* Preset Prompt Chips Bar */}
-        <div className="px-4 py-2.5 border-b border-zinc-800/60 bg-[#121217] overflow-x-auto no-scrollbar">
+        <div className="px-4 py-2.5 border-b border-[var(--border-hairline-subtle)] bg-[var(--bg-surface)] overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-2 min-w-max">
             {presetChips.map((chip, idx) => (
               <button
@@ -239,7 +279,7 @@ export default function FloatingCopilotDrawer({
                 type="button"
                 onClick={() => handleAsk(`${chip.label} for ${ticker}`)}
                 disabled={isLoading}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-zinc-100 border border-zinc-800/80 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-hairline)] text-[11px] font-medium transition-[background-color,color] duration-150 cursor-pointer disabled:opacity-50"
               >
                 {chip.icon}
                 <span>{chip.label}</span>
@@ -252,30 +292,34 @@ export default function FloatingCopilotDrawer({
         <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-xs sm:text-sm">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
-                <Sparkles className="w-6 h-6 text-purple-400" />
+              <div className="w-11 h-11 rounded-xl bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--accent-primary)]">
+                <Sparkles className="w-5 h-5" strokeWidth={1.6} />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-zinc-200">
-                  Side-by-Side Financial &amp; Filing Copilot
+                <h4 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Financial &amp; Filing Copilot
                 </h4>
-                <p className="text-xs text-zinc-400 max-w-sm leading-relaxed">
-                  Query real-time BSE / NSE quarterly filings, management transcripts, capex timelines, and solvency ratios for <span className="text-zinc-100 font-semibold">{companyName}</span>.
+                <p className="text-xs text-[var(--text-secondary)] max-w-sm leading-relaxed">
+                  Query live BSE / NSE quarterly filings, management transcripts, capex timelines, and solvency ratios for{' '}
+                  <span className="text-[var(--text-primary)] font-medium">{companyName}</span>.
                 </p>
               </div>
-              <div className="pt-2 w-full max-w-sm space-y-1.5">
-                <p className="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-500 text-left">
-                  Sample Inquiries:
+              <div className="pt-2 w-full max-w-sm space-y-2">
+                <p className="text-[11px] font-mono font-medium text-[var(--text-muted)] text-left">
+                  Sample inquiries
                 </p>
                 {presetChips.slice(0, 3).map((chip, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => handleAsk(`${chip.label} for ${ticker}`)}
-                    className="w-full p-2 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border border-zinc-800/80 text-left text-xs text-zinc-300 hover:text-zinc-100 flex items-center justify-between group transition-all"
+                    className="w-full p-2.5 rounded-xl bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-hairline)] text-left text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-between group transition-[background-color,color] duration-150 cursor-pointer"
                   >
                     <span className="truncate">{chip.label} for {ticker}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-purple-400 shrink-0" />
+                    <ArrowRight
+                      className="w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] shrink-0"
+                      strokeWidth={1.6}
+                    />
                   </button>
                 ))}
               </div>
@@ -289,43 +333,45 @@ export default function FloatingCopilotDrawer({
                 }`}
               >
                 {msg.sender === 'user' ? (
-                  <div className="max-w-[85%] bg-zinc-800 text-zinc-100 px-3.5 py-2.5 rounded-2xl rounded-tr-sm border border-zinc-700 font-medium">
+                  <div className="max-w-[85%] bg-[var(--bg-surface-active)] text-[var(--text-on-active)] px-3.5 py-2.5 rounded-2xl rounded-tr-sm font-medium text-xs sm:text-sm">
                     {msg.text}
                   </div>
                 ) : (
-                  <div className="w-full bg-[#09090b] border border-zinc-800/90 rounded-2xl p-4 space-y-3 shadow-lg">
+                  <div className="w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] rounded-2xl p-4 space-y-3">
                     {/* Header with Timestamp and Copy */}
-                    <div className="flex items-center justify-between pb-2 border-b border-zinc-800/60 text-[10px] font-mono text-zinc-500">
-                      <span className="flex items-center gap-1 text-purple-400 font-semibold">
-                        <Bot className="w-3 h-3" />
-                        Grounded Synthesis
+                    <div className="flex items-center justify-between pb-2 border-b border-[var(--border-hairline-subtle)] text-[11px] font-mono text-[var(--text-muted)]">
+                      <span className="flex items-center gap-1.5 text-[var(--accent-primary)] font-semibold">
+                        <Bot className="w-3.5 h-3.5" strokeWidth={1.6} />
+                        <span>AI Grounded Synthesis</span>
                       </span>
                       <div className="flex items-center gap-2">
-                        <span>{msg.timestamp}</span>
+                        <span className="tabular-nums">{msg.timestamp}</span>
                         <button
+                          type="button"
                           onClick={() => handleCopyText(msg.text, msg.id)}
-                          className="p-1 rounded text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                          className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
                           title="Copy text"
+                          aria-label="Copy response text"
                         >
                           {copiedId === msg.id ? (
-                            <Check className="w-3 h-3 text-emerald-400" />
+                            <Check className="w-3 h-3 text-[var(--status-positive)]" strokeWidth={1.6} />
                           ) : (
-                            <Copy className="w-3 h-3" />
+                            <Copy className="w-3 h-3" strokeWidth={1.6} />
                           )}
                         </button>
                       </div>
                     </div>
 
                     {/* Formatted Answer */}
-                    <div className="text-xs sm:text-sm text-zinc-200 leading-relaxed space-y-2 whitespace-pre-wrap">
+                    <div className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed space-y-2 whitespace-pre-wrap">
                       {msg.text}
                     </div>
 
                     {/* Sources Citations */}
                     {msg.sources && msg.sources.length > 0 && (
-                      <div className="pt-2.5 border-t border-zinc-800/60 space-y-1.5">
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
-                          <Globe className="w-3 h-3" />
+                      <div className="pt-2.5 border-t border-[var(--border-hairline-subtle)] space-y-1.5">
+                        <span className="text-[11px] font-mono font-medium text-[var(--status-positive)] flex items-center gap-1">
+                          <Globe className="w-3 h-3" strokeWidth={1.6} />
                           BSE / NSE Disclosures &amp; Filings ({msg.sources.length}):
                         </span>
                         <div className="flex flex-wrap gap-1.5">
@@ -335,10 +381,10 @@ export default function FloatingCopilotDrawer({
                               href={src.uri}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-[11px] text-zinc-300 hover:text-emerald-300 border border-zinc-800 truncate max-w-[220px] transition-colors"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[11px] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] border border-[var(--border-hairline)] truncate max-w-[220px] transition-colors"
                             >
                               <span className="truncate">{src.title}</span>
-                              <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                              <ExternalLink className="w-2.5 h-2.5 shrink-0" strokeWidth={1.6} />
                             </a>
                           ))}
                         </div>
@@ -351,24 +397,19 @@ export default function FloatingCopilotDrawer({
           )}
 
           {isLoading && (
-            <div className="w-full bg-[#09090b] border border-zinc-800/90 rounded-2xl p-4 flex items-center gap-4">
-              <div className="shrink-0">
-                <ThinkingOrb
-                  state="searching"
-                  size={64}
-                  theme="dark"
-                  color="#c084fc"
-                  aria-label="Auditing NSE and BSE disclosures"
-                />
-              </div>
+            <div className="w-full bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] rounded-2xl p-4 flex items-start gap-3">
+              <Loader2
+                className="w-4 h-4 text-[var(--accent-primary)] animate-spin shrink-0 mt-0.5"
+                strokeWidth={1.6}
+              />
               <div className="flex-1 min-w-0 space-y-2">
-                <div className="text-xs text-purple-400 font-mono">
-                  Auditing NSE/BSE disclosures &amp; live reports...
+                <div className="text-xs text-[var(--accent-primary)] font-mono">
+                  Auditing NSE/BSE disclosures &amp; live reports for {ticker}...
                 </div>
                 <div className="space-y-1.5">
-                  <div className="h-2.5 w-3/4 rounded bg-zinc-800/60 animate-pulse" />
-                  <div className="h-2.5 w-5/6 rounded bg-zinc-800/60 animate-pulse" />
-                  <div className="h-2.5 w-2/3 rounded bg-zinc-800/60 animate-pulse" />
+                  <div className="h-2.5 w-3/4 rounded animate-shimmer" />
+                  <div className="h-2.5 w-5/6 rounded animate-shimmer" />
+                  <div className="h-2.5 w-2/3 rounded animate-shimmer" />
                 </div>
               </div>
             </div>
@@ -378,7 +419,7 @@ export default function FloatingCopilotDrawer({
         </div>
 
         {/* Input Bar */}
-        <div className="p-3 border-t border-zinc-800/80 bg-[#09090b]">
+        <div className="p-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)]">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -393,25 +434,25 @@ export default function FloatingCopilotDrawer({
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={`Ask anything about ${ticker} filings, debt, margins...`}
               disabled={isLoading}
-              className="w-full pl-3.5 pr-20 py-2.5 bg-[#121217] text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 rounded-xl border border-zinc-700/80 focus:outline-none focus:border-purple-500 font-sans transition-colors"
+              className="w-full pl-3.5 pr-20 py-2.5 bg-[var(--bg-surface)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] rounded-xl border border-[var(--border-hairline)] focus:outline-none focus:border-[var(--border-hairline-strong)] font-sans transition-colors"
             />
             <button
               type="submit"
               disabled={isLoading || !question.trim()}
-              className="absolute right-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-medium text-xs rounded-lg flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
+              className="absolute right-1.5 px-3 py-1.5 bg-[var(--bg-surface-active)] hover:opacity-90 text-[var(--text-on-active)] font-medium text-xs rounded-lg flex items-center gap-1 transition-[transform,opacity] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             >
               {isLoading ? (
-                <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.6} />
               ) : (
                 <>
                   <span>Ask</span>
-                  <Send className="w-3 h-3" />
+                  <Send className="w-3 h-3" strokeWidth={1.6} />
                 </>
               )}
             </button>
           </form>
-          <div className="mt-1.5 px-1 flex items-center justify-between text-[10px] font-mono text-zinc-500">
-            <span>Powered by Gemini 2.5 Flash Grounding</span>
+          <div className="mt-1.5 px-1 flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)]">
+            <span>Live NSE/BSE filing grounding</span>
             <span>Press ↵ to send</span>
           </div>
         </div>

@@ -74,8 +74,11 @@ export async function submitQueryAndWaitForDossier(
 }
 
 export async function openCommandPaletteViaShortcut(page: BrowserPageHandle): Promise<void> {
-  // Focus document body first so headless window captures Ctrl+K reliably
-  await page.evaluate('document.body?.focus?.()');
+  // Activate CDP page and ensure window focus so headless Ctrl+K is delivered reliably after modal unmounts
+  await page.bringToFront?.();
+  await page.evaluate(
+    'window.focus?.(); if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); document.body?.focus?.();'
+  );
   // Ctrl+K (modifiers = 2 for Ctrl in CDP)
   await page.pressKey('k', 2);
   await page.waitForSelector('input[placeholder*="Search NSE/BSE"]', 5_000);
@@ -96,8 +99,10 @@ export async function copyMarkdownAndReadClipboard(
   expectedSubstrings: string[],
   timeoutMs: number = 5_000
 ): Promise<string> {
+  await page.bringToFront?.();
   await page.evaluate('navigator.clipboard.writeText("").catch(() => {})');
   await page.click('button[title="Copy Markdown Report"]');
+  await page.bringToFront?.();
   await page.waitFor(
     `navigator.clipboard.readText().then((t) => ${JSON.stringify(expectedSubstrings)}.every((s) => t.includes(s)))`,
     timeoutMs,

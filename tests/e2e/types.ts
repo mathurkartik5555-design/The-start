@@ -12,6 +12,7 @@ export interface RunConfig {
   feature?: FeatureId;
   browser: boolean;
   browserPath?: string;
+  screenshotDir?: string;
   timeoutMs: number;
   dryRun: boolean;
   json: boolean;
@@ -24,6 +25,9 @@ export interface NetworkRecord {
   resourceType: string;
   status?: number;
   statusText?: string;
+  failed?: boolean;
+  errorText?: string;
+  canceled?: boolean;
 }
 
 export interface BrowserPageHandle {
@@ -51,6 +55,9 @@ export interface BrowserPageHandle {
     method?: string
   ): Promise<NetworkRecord>;
   grantClipboardPermissions(): Promise<void>;
+  bringToFront?(): Promise<void>;
+  captureScreenshot(filePath: string, fullPage?: boolean): Promise<string>;
+  setEmulatedMedia(features?: Array<{ name: string; value: string }>): Promise<void>;
   close(): Promise<void>;
 }
 
